@@ -1,0 +1,35 @@
+# config/packages/redsys.yaml
+# Copiar .env.redsys.dist a .env.local y rellenar las variables
+
+parameters:
+    # Código de comercio asignado por Redsys
+    app.redsys.merchant_code: '%env(REDSYS_MERCHANT_CODE)%'
+
+    # Terminal (normalmente '001')
+    app.redsys.merchant_terminal: '%env(string:REDSYS_MERCHANT_TERMINAL)%'
+
+    # Clave secreta en Base64 (proporcionada por tu banco/Redsys)
+    app.redsys.secret_key: '%env(REDSYS_SECRET_KEY)%'
+
+    # URL del TPV Hosted (formulario de pago):
+    # PRE: https://sis-t.redsys.es:25443/sis/realizarPago
+    # PRO: https://sis.redsys.es/sis/realizarPago
+    app.redsys.endpoint_url: '%env(REDSYS_ENDPOINT_URL)%'
+
+    # URL REST para MIT/pago directo:
+    # PRE: https://sis-t.redsys.es:25443/sis/rest/trataPeticionREST
+    # PRO: https://sis.redsys.es/sis/rest/trataPeticionREST
+    app.redsys.rest_url: '%env(REDSYS_REST_URL)%'
+
+    # Moneda (978 = EUR)
+    app.redsys.currency: '%env(string:REDSYS_CURRENCY)%'
+
+# ─────────────────────────────────────────────────────────────
+# .env (añadir al .env del proyecto o .env.local)
+# ─────────────────────────────────────────────────────────────
+# REDSYS_MERCHANT_CODE=123456789
+# REDSYS_MERCHANT_TERMINAL=001
+# REDSYS_SECRET_KEY=<clave en Base64 de tu banco>
+# REDSYS_ENDPOINT_URL=https://sis-t.redsys.es:25443/sis/realizarPago
+# REDSYS_REST_URL=https://sis-t.redsys.es:25443/sis/rest/trataPeticionREST
+# REDSYS_CURRENCY=978
