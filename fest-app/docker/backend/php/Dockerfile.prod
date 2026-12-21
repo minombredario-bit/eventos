@@ -64,6 +64,9 @@ RUN chown -R www-data:www-data /var/www/html \
 COPY docker/backend/php/entrypoint.prod.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
+# Rechazar Xdebug incluso si está instalado pero deshabilitado.
+RUN php -r 'if (extension_loaded("xdebug") || is_file(ini_get("extension_dir")."/xdebug.so")) { fwrite(STDERR, "Xdebug is forbidden in production\n"); exit(1); }'
+
 EXPOSE 9000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
