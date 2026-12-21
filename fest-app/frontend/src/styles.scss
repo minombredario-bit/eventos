@@ -178,5 +178,23 @@ a:focus-visible {
   padding-top: var(--header-height, 72px);
 }
 
+/* La instalación ocupa espacio solo mientras está disponible. */
+body:has(.bottom-nav) app-install-banner {
+  --install-bottom: calc(var(--bottom-nav-height) + 10px);
+}
+
+body:has(app-install-banner :is(.install-banner, .ios-install-card)) {
+  :is(.eventos-shell, .admin-shell-screen) {
+    padding-bottom: 80px;
+    scroll-padding-bottom: 80px;
+  }
+
+  @media (max-width: 860px) {
+    main:is(.login-page, .auth-page) {
+      padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+}
+
 /* Transición suave al cambiar de tema */
 :root { transition: background-color 0.3s ease; }

@@ -40,8 +40,11 @@ export class Eventos {
       { key: 'eventos',    label: 'Eventos',     icon: '🎫',  route: '/eventos/inscripciones' },
       // { key: 'detalle',    label: 'Detalle',     icon: '📅',  route: eventId ? `/eventos/${eventId}/detalle`    : '/eventos/inicio' },
       // { key: 'actividades', label: 'Actividades', icon: '🎉', route: eventId ? `/eventos/${eventId}/actividades` : '/eventos/inicio' },
-      { key: 'credencial', label: 'Credencial',  icon: '🎟️', route: `/eventos/${eventId}/credencial` },
     ];
+
+    if (eventId) {
+      baseItems.push({ key: 'credencial', label: 'Credencial', icon: '🎟️', route: `/eventos/${eventId}/credencial` });
+    }
 
     // const roles = this.authService.userSignal()?.roles ?? [];
     // const isAdmin = roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN');

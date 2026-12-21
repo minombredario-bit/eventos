@@ -77,8 +77,8 @@ export class PushNotificationService {
         console.log('❌ Permission not granted:', permission);
         return of(false);
       }),
-      catchError((err) => {
-        console.error('❌ Error requesting permission:', err);
+      catchError(() => {
+        console.error('No se pudo solicitar permiso para recibir notificaciones.');
         return of(false);
       })
     );
@@ -95,8 +95,6 @@ export class PushNotificationService {
         return of(false);
       }
 
-      console.log('🔍 navigator.serviceWorker:', navigator.serviceWorker);
-
       // Crear una promesa que intente obtener el SW listo
       const getSwReady = (): Promise<ServiceWorkerRegistration> => {
         // Si already hay un controller activo, usar la promesa ready
@@ -112,17 +110,12 @@ export class PushNotificationService {
             console.log('✅ SW registered, waiting for ready...');
             return navigator.serviceWorker.ready;
           })
-          .catch((err) => {
-            console.error('❌ Failed to register SW:', err);
-            throw new Error('Service Worker registration failed: ' + err.message);
+          .catch(() => {
+            throw new Error('Service Worker registration failed');
           });
       };
 
       return from(getSwReady()).pipe(
-        tap((registration: ServiceWorkerRegistration) => {
-          console.log('✅ Service Worker ready! Registration:', registration);
-          console.log('✅ pushManager available:', !!registration.pushManager);
-        }),
         switchMap((registration: ServiceWorkerRegistration) => {
           console.log('📡 Inside switchMap, getting pushManager');
           const pushManager = registration.pushManager;
@@ -134,7 +127,6 @@ export class PushNotificationService {
 
           console.log('📡 pushManager obtained, subscribing...');
           const publicKey = this.getPublicVapidKey();
-          console.log('📡 Public key:', publicKey?.substring(0, 20) + '...');
 
           if (!publicKey) {
             console.error('❌ No VAPID public key configured');
@@ -142,7 +134,6 @@ export class PushNotificationService {
           }
 
           const applicationServerKey = this.urlBase64ToUint8Array(publicKey);
-          console.log('📡 applicationServerKey converted, length:', applicationServerKey.length);
 
           return from(
             pushManager.subscribe({
@@ -151,21 +142,9 @@ export class PushNotificationService {
             })
           );
         }),
-        tap((subscription: any) => {
-          console.log('✅ Subscription created!');
-          console.log('✅ Endpoint:', subscription.endpoint?.substring(0, 50) + '...');
-        }),
-        switchMap((sub: any) => {
-          console.log('📡 Saving subscription to backend...');
-          return this.savePushSubscription(sub);
-        }),
-        tap((result: boolean) => {
-          console.log('✅ Backend response:', result);
-        }),
-        catchError((err) => {
-          console.error('❌ Complete error chain:', err);
-          console.error('❌ Error type:', err.constructor?.name);
-          console.error('❌ Error message:', err instanceof Error ? err.message : String(err));
+        switchMap((sub) => typeof sub === 'boolean' ? of(false) : this.savePushSubscription(sub)),
+        catchError(() => {
+          console.error('No se pudo registrar la suscripción a notificaciones.');
           return of(false);
         })
       );
@@ -230,7 +209,7 @@ export class PushNotificationService {
   /**
    * Convierte una cadena base64 URL a Uint8Array.
    */
-  private urlBase64ToUint8Array(base64String: string): Uint8Array {
+  private urlBase64ToUint8Array(base64String: string) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding)
       .replace(/-/g, '+')

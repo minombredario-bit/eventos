@@ -3,11 +3,11 @@
     <a
       [routerLink]="item.route"
       routerLinkActive="is-active"
-      [routerLinkActiveOptions]="{ exact: item.route.endsWith('/inicio') }"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: item.route.endsWith('/inicio') || item.route === '/admin/pagos' }"
       [attr.aria-label]="item.label"
     >
       <span aria-hidden="true">{{ item.icon }}</span>
-<!--      <small>{{ item.label }}</small>-->
     </a>
   }
 </nav>

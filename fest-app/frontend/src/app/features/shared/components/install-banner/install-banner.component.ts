@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PwaInstallService } from '../../../../services/pwa-install.service';
 import { PushService } from '../../../../core/push/push.service';
@@ -9,6 +9,7 @@ import { ToastService } from '../toast/toast.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './install-banner.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './install-banner.component.scss',
 })
 export class InstallBannerComponent {

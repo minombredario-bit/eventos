@@ -58,7 +58,7 @@ export class PushService {
             console.warn('El usuario denegó las notificaciones');
             resolve('denied');
           } else {
-            console.error('Error inesperado al suscribirse:', err);
+            console.error('Error inesperado al suscribirse a las notificaciones.');
             resolve('error');
           }
         });

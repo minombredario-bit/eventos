@@ -48,6 +48,7 @@ export class EventosStore {
     const monthsToMark = [
       this.toMonthKey(previousMonth),
       this.toMonthKey(referenceDate),
+      this.toMonthKey(this.addMonths(referenceDate, 1)),
       this.toMonthKey(nextMonth),
     ];
 

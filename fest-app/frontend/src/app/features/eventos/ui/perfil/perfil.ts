@@ -686,8 +686,8 @@ export class Perfil {
               });
             }
           },
-          error: (err) => {
-            console.error('❌ requestPermissionAndEnable error:', err);
+          error: () => {
+            console.error('Error al habilitar las notificaciones.');
             this.notificationMessage.set({
               text: 'Error al habilitar las notificaciones.',
               type: 'error',

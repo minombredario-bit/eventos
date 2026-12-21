@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { environment } from '../../../../environments/environment';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { EventosApi } from './eventos.api';
 import { AltaInvitadoPayload } from '../domain/eventos.models';
@@ -50,7 +51,7 @@ describe('EventosApi altaInvitadoEnEvento', () => {
       },
     });
 
-    const request = httpMock.expectOne('http://localhost:8080/api/invitados');
+    const request = httpMock.expectOne(`${environment.apiUrl}/invitados`);
     request.flush(
       {
         'hydra:description': 'Ya existe un invitado activo con ese nombre completo en tu núcleo familiar para este evento.',
@@ -71,7 +72,7 @@ describe('EventosApi altaInvitadoEnEvento', () => {
       },
     });
 
-    const request = httpMock.expectOne('http://localhost:8080/api/invitados');
+    const request = httpMock.expectOne(`${environment.apiUrl}/invitados`);
     request.error(new ProgressEvent('network-error'), { status: 0, statusText: 'Unknown Error' });
 
     expect((responseError as { status?: number })?.status).toBe(0);
@@ -115,14 +116,17 @@ describe('EventosApi guardarSeleccionParticipantes', () => {
       savedCount = saved.length;
     });
 
-    const request = httpMock.expectOne('http://localhost:8080/api/eventos/evt-1/seleccion_participantes');
+    const request = httpMock.expectOne(`${environment.apiUrl}/eventos/evt-1/seleccion_participantes`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body.participantes).toEqual([
       jasmine.objectContaining({ id: '/api/usuarios/user-1', origen: 'familiar' }),
       jasmine.objectContaining({ id: '/api/invitados/nf-9', origen: 'invitado' }),
     ]);
 
-    request.flush({
+    request.flush(null);
+    const refresh = httpMock.expectOne(`${environment.apiUrl}/eventos/evt-1/seleccion_participantes`);
+    expect(refresh.request.method).toBe('GET');
+    refresh.flush({
       eventoId: 'evt-1',
       updatedAt: null,
       participantes: [

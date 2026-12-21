@@ -37,8 +37,7 @@ describe('EventosStore carga incremental mensual', () => {
 
   it('carga ventana inicial y solo pide meses nuevos al navegar', () => {
     apiSpy.getEventosByDateRange.and.callFake((startDate?: string, endDate?: string) => {
-      // initial combined request: 2026-03-01 .. 2026-05-31
-      if (startDate === '2026-03-01' && endDate === '2026-05-31') {
+      if (startDate === '2026-03-01' && endDate === '2026-06-30') {
         return of([
           { id: 'evt-mar', titulo: 'Evento Marzo', fechaEvento: '2026-03-12', estado: 'publicado' },
           { id: 'evt-abr', titulo: 'Evento Abril', fechaEvento: '2026-04-08', estado: 'publicado' },
@@ -46,10 +45,9 @@ describe('EventosStore carga incremental mensual', () => {
         ]);
       }
 
-      // adjacent month request: 2026-06-01 .. 2026-06-30
-      if (startDate === '2026-06-01' && endDate === '2026-06-30') {
+      if (startDate === '2026-07-01' && endDate === '2026-07-31') {
         return of([
-          { id: 'evt-jun', titulo: 'Evento Junio', fechaEvento: '2026-06-03', estado: 'publicado' },
+          { id: 'evt-jul', titulo: 'Evento Julio', fechaEvento: '2026-07-03', estado: 'publicado' },
         ]);
       }
 
@@ -61,13 +59,16 @@ describe('EventosStore carga incremental mensual', () => {
     expect(apiSpy.getEventosByDateRange.calls.count()).toBe(1);
     expect(store.events().map((event) => event.id)).toEqual(['evt-mar', 'evt-abr', 'evt-may']);
 
+    store.loadAdjacentMonth(new Date(2026, 3, 1), 1).subscribe();
     store.loadAdjacentMonth(new Date(2026, 4, 1), 1).subscribe();
+    expect(apiSpy.getEventosByDateRange.calls.count()).toBe(1);
+    store.loadAdjacentMonth(new Date(2026, 5, 1), 1).subscribe();
 
     expect(apiSpy.getEventosByDateRange.calls.count()).toBe(2);
-    expect(store.events().map((event) => event.id)).toEqual(['evt-mar', 'evt-abr', 'evt-may', 'evt-jun']);
+    expect(store.events().map((event) => event.id)).toEqual(['evt-mar', 'evt-abr', 'evt-may', 'evt-jul']);
 
     // No repite request cuando el mes ya fue cargado previamente.
-    store.loadAdjacentMonth(new Date(2026, 4, 1), 1).subscribe();
+    store.loadAdjacentMonth(new Date(2026, 5, 1), 1).subscribe();
 
     expect(apiSpy.getEventosByDateRange.calls.count()).toBe(2);
   });

@@ -1,12 +1,12 @@
 @if (pwa.canInstall() && !pwa.showIosHint()) {
-  <div class="install-banner" aria-label="Acciones de instalación">
+  <div class="install-banner" role="group" aria-label="Acciones de instalación">
     <img
       src="/icons/icon-192x192.png"
       alt="FestApp"
       class="install-banner__icon"
     />
 
-    <button class="icon-btn" type="button" (click)="pwa.dismiss()" aria-label="Cerrar">
+    <button class="icon-btn" type="button" (click)="pwa.dismiss()" aria-label="Cerrar aviso de instalación">
       ✕
     </button>
 

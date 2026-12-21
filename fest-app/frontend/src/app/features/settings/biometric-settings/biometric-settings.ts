@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BiometricService, PasskeyCredentialInfo } from '../../../core/services/biometric.service';
@@ -9,6 +9,7 @@ import {CtaButton} from '../../shared/components/cta-button/cta-button';
   standalone: true,
   imports: [CommonModule, RouterLink, CtaButton],
   templateUrl: './biometric-settings.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './biometric-settings.scss',
 })
 export class BiometricSettings {

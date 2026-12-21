@@ -145,7 +145,6 @@ export class AuthStore {
 
     const rawState = localStorage.getItem(this.storageKey);
     if (!rawState) {
-      this.logout();
       return;
     }
 
@@ -153,25 +152,24 @@ export class AuthStore {
       const state = JSON.parse(rawState) as Partial<PersistedAuthState>;
 
       if (!state.token || isTokenExpired(state.token)) {
-        this.logout();
+        this.removeFromStorage();
         return;
       }
 
       const user = state.user ?? this.decodeUserFromToken(state.token);
       if (!user) {
-        this.logout();
+        this.removeFromStorage();
         return;
       }
-
-      this._token.set(state.token);
-      this._user.set(user);
 
       this.persistToStorage({
         token: state.token,
         user,
       });
+      this._token.set(state.token);
+      this._user.set(user);
     } catch {
-      this.logout();
+      this.removeFromStorage();
     }
   }
 
