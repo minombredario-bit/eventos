@@ -4,17 +4,17 @@ Este archivo describe el proyecto y cómo trabajar en él con Claude Code / Open
 
 ## Descripción del proyecto
 
-Aplicación PWA para gestión de comidas y eventos de entidades festivas y sociales. Stack: **Symfony 7 + API Platform 4** en backend, **Angular 18 + PWA** en frontend.
+Aplicación PWA para gestión de comidas y eventos de entidades festivas y sociales. Stack: **Symfony 7.4 LTS + API Platform 4** en backend, **Angular 22 + PWA** en frontend.
 
 ## Estructura del repositorio
 
 ```
-entidades-app/
+fest-app/
 ├── backend/          → API REST (Symfony)
 ├── frontend/         → App Angular PWA
-├── docs/             → Documentación
-│   └── REQUIREMENTS.md  → Requisitos completos
-└── .claude/
+└── docs/             → Documentación
+    └── REQUIREMENTS.md  → Requisitos completos
+.claude/
     ├── CLAUDE.md     → Este archivo
     ├── backend.md    → Skill detallado del backend
     └── frontend.md   → Skill detallado del frontend
@@ -25,44 +25,39 @@ entidades-app/
 Cuando trabajes en el backend, lee siempre `.claude/backend.md` antes de generar código.
 Cuando trabajes en el frontend, lee siempre `.claude/frontend.md` antes de generar código.
 
-Los requisitos funcionales completos están en `docs/REQUIREMENTS.md`. Consúltalo ante cualquier duda sobre reglas de negocio, entidades o flujos.
+Los requisitos funcionales completos están en `fest-app/docs/REQUIREMENTS.md`. Consúltalo ante cualquier duda sobre reglas de negocio, entidades o flujos.
 
 ## Comandos habituales
 
 ### Backend
 
 ```bash
-cd backend
+cd fest-app/backend
 composer install
-php bin/console doctrine:migrations:migrate
-php bin/console doctrine:fixtures:load --no-interaction
-php bin/console lexik:jwt:generate-keypair
+php bin/console lint:container
+php vendor/bin/phpunit tests/Unit
+php bin/console lexik:jwt:generate-keypair --skip-if-exists
 symfony server:start --no-tls
 ```
 
 ### Frontend
 
 ```bash
-cd frontend
-npm install
-ng serve
-ng build --configuration production
+cd fest-app/frontend
+npm ci
+npm start
+npm run build
 ```
 
-## Variables de entorno mínimas (backend/.env.local)
+## Entornos
 
-```
-DATABASE_URL="mysql://user:pass@127.0.0.1:3306/entidades_app"
-JWT_SECRET_KEY=%kernel.project_dir%/config/jwt/private.pem
-JWT_PUBLIC_KEY=%kernel.project_dir%/config/jwt/public.pem
-JWT_PASSPHRASE=changeme
-```
+Consulta `fest-app/docs/MODERNIZACION.md` y los ejemplos sin credenciales. Usa los locks de `fest-app/backend` y `fest-app/frontend`. Las guías .claude están en la raíz del repositorio. Solo ejecuta fixtures y migraciones sobre una base desechable identificada expresamente. No imprimas configuraciones resueltas ni generes claves sobre las existentes.
 
 ## Convenciones generales
 
 - nombres de clase en PascalCase, propiedades en camelCase
 - endpoints en snake_case siguiendo API Platform
-- todos los enums son PHP 8.3 backed enums en `src/Enum/`
+- todos los enums son PHP backed enums en `src/Enum/`
 - los tests van en `backend/tests/` con PHPUnit
 - los mensajes de commit en inglés, imperativo: `Add entidad censo import endpoint`
 

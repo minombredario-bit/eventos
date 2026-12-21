@@ -2,95 +2,29 @@
 
 ## Arquitectura
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  Tu máquina local                                        │
-│                                                          │
-│  Cliente FTP (FileZilla / WinSCP / VS Code Extension)   │
-│       │                                                  │
-│       │  FTP :21  (pasivo 30000-30009)                   │
-└───────┼─────────────────────────────────────────────────┘
-        │
-        ▼
-┌───────────────────────────────────────────────────────────┐
-│  Docker                                                    │
-│                                                            │
-│  ┌──────────────┐    FastCGI    ┌──────────────────────┐  │
-│  │  festapp-    │◄─────────────►│  festapp-php         │  │
-│  │  nginx       │  :9000        │  (PHP-FPM 8.2)       │  │
-│  │  :80 / :443  │               │                      │  │
-│  └──────────────┘               └──────────────────────┘  │
-│         │                               │                  │
-│         └──────────┐   ┌───────────────┘                  │
-│                    ▼   ▼                                   │
-│              ┌──────────────┐                              │
-│              │  app_data    │ ◄── festapp-ftp sube aquí   │
-│              │  (volumen)   │                              │
-│              └──────────────┘                              │
-│                                                            │
-│  ┌──────────────┐                                          │
-│  │  festapp-db  │  MySQL 8.0  (red interna, sin puerto     │
-│  │              │  expuesto en prod)                       │
-│  └──────────────┘                                          │
-└───────────────────────────────────────────────────────────┘
-```
+Compose construye las imágenes desde fest-app. DEV sirve frontend/dist/frontend/browser con Nginx y comparte uploads entre el frontend, el backend y PHP. MySQL, Mailpit y Adminer son locales. PROD emplea una BD externa, Nginx para cada aplicación y un contenedor Ofelia para tareas programadas.
 
 ## Requisitos
 
-- Docker Desktop ≥ 4.x  /  Docker Engine + Compose v2
-- Cliente FTP: FileZilla, WinSCP o extensión VS Code *SFTP/FTP*
-
----
+Docker Compose v2 reciente con soporte de secretos desde variables, PHP 8.5 con Composer 2 y Node 24 LTS con npm 12.2.3 para las operaciones locales. Consulta [Modernización](docs/VALIDACION.md) antes de usar los comandos.
 
 ## Desarrollo
 
-### 1. Preparar variables de entorno
+### 1. Preparar los secretos
 
-```bash
-cp .env.dev backend/.env
-```
+Consulta [el procedimiento por entorno](docs/VALIDACION.md). El proyecto usa Symfony Secrets y Docker Secrets. Los ejemplos son inventarios sin credenciales.
 
-### 2. Levantar contenedores
+### 2. Preparar DEV
 
-```bash
-make dev-up
-# o:
-docker compose -f docker-compose.dev.yml up -d --build
-```
+Consulta [la configuración de entornos](docs/VALIDACION.md) antes de arrancar. Instala Composer y las dependencias en backend. Solo para un DEV nuevo, ejecuta `make jwt-keys` en el host desde fest-app antes de `make dev-up`.
 
-### 3. Subir el código por FTP
+### 3. Sincronizar cambios
 
-Configura tu cliente FTP con:
+Usa SFTP en localhost, puerto 2223, con el usuario sftpuser y la clave de secrets/dev/sftp_password. Sincroniza el código en /var/www/html, excluyendo archivos .env, claves, uploads, caches y logs.
 
-| Campo       | Valor              |
-|-------------|--------------------|
-| Host        | `localhost`        |
-| Puerto      | `21`               |
-| Usuario     | `ftpuser`          |
-| Contraseña  | `ftppass_dev`      |
-| Protocolo   | FTP explícito TLS  |
-| Modo        | Pasivo             |
-| Dir. remoto | `/var/www/html`    |
+### 4. Instalar dependencias
 
-> **FileZilla:** Archivo → Gestor de sitios → Nuevo sitio → Protocolo: FTP, Cifrado: TLS explícito
-
-Sube todo el contenido de `backend/` al directorio remoto `/var/www/html`.
-
-### 4. Instalar dependencias y migrar
-
-```bash
-make dev-shell
-# dentro del contenedor:
-composer install
-php bin/console lexik:jwt:generate-keypair
-php bin/console doctrine:migrations:migrate
-```
-
-O con make:
-```bash
-make jwt-keys
-make migrate
-```
+Ejecuta `composer install` dentro de `make dev-shell` tras sincronizar el lock. Revisa las migraciones antes de aplicarlas a una base de desarrollo desechable.
 
 ### 5. Acceder
 
@@ -102,91 +36,7 @@ make migrate
 
 ## Producción
 
-### 1. Preparar secretos
-
-```bash
-mkdir -p secrets
-echo "root_password_muy_segura" > secrets/mysql_root_pass.txt
-echo "user_password_muy_segura" > secrets/mysql_pass.txt
-chmod 600 secrets/*.txt
-```
-
-### 2. Preparar .env.prod
-
-```bash
-cp .env.prod.example .env.prod
-# Editar .env.prod con valores reales
-```
-
-### 3. Certificados TLS
-
-```bash
-mkdir -p docker/nginx/ssl
-# Coloca aquí fullchain.pem y privkey.pem (Let's Encrypt, etc.)
-```
-
-### 4. Editar nginx para tu dominio
-
-Cambia `tudominio.com` en `docker/nginx/default.prod.conf`.
-
-### 5. Levantar
-
-```bash
-make prod-up
-```
-
-### 6. Desplegar código
-
-Configura tu cliente FTP con las credenciales de `FTP_USER_NAME` / `FTP_USER_PASS` de `.env.prod` y sube el contenido de `backend/`.
-
-Tras el deploy:
-```bash
-make prod-shell
-php bin/console cache:clear --env=prod
-php bin/console doctrine:migrations:migrate --no-interaction
-```
-
----
-
-## Estructura del proyecto
-
-```
-falles-app/
-├── docker-compose.dev.yml
-├── docker-compose.prod.yml
-├── .env.dev                    ← variables desarrollo (sin secretos)
-├── .env.prod.example           ← plantilla producción
-├── .gitignore
-├── Makefile
-├── secrets/                    ← NO en git
-│   ├── mysql_root_pass.txt
-│   └── mysql_pass.txt
-├── docker/
-│   ├── php/
-│   │   ├── Dockerfile.dev
-│   │   ├── Dockerfile.prod
-│   │   ├── entrypoint.dev.sh
-│   │   ├── entrypoint.prod.sh
-│   │   ├── php.ini             ← dev
-│   │   ├── php.prod.ini        ← prod
-│   │   └── conf.d/
-│   │       ├── xdebug.ini
-│   │       └── opcache.prod.ini
-│   ├── nginx/
-│   │   ├── default.dev.conf
-│   │   ├── default.prod.conf
-│   │   └── ssl/                ← NO en git
-│   ├── ftp/
-│   │   └── ssl/                ← cert para FTP-TLS (NO en git)
-│   └── mysql/
-│       └── init.sql
-└── backend/                    ← código Symfony (se sube por FTP)
-    ├── composer.json
-    ├── composer.lock
-    ├── ...
-```
-
----
+Seguir [la guía de entornos](docs/VALIDACION.md). El código de producción se incorpora al construir las imágenes. Configurar TLS en el proxy externo y revisar las rutas de docker/backend/nginx y docker/frontend/nginx. Los puertos se publican en loopback. El arranque de PHP aplica migraciones y requiere las claves existentes.
 
 ## Comandos útiles
 
@@ -196,17 +46,10 @@ make dev-up         # arrancar dev
 make dev-down       # parar dev
 make dev-logs       # ver logs
 make dev-shell      # entrar al contenedor PHP
-make ftp-info       # recordatorio de credenciales FTP dev
+make ftp-info       # datos de acceso SFTP dev
 make migrate        # ejecutar migraciones (dev)
 make cache-clear    # limpiar caché Symfony (dev)
-make jwt-keys       # regenerar claves JWT (dev)
+make jwt-keys       # generar claves JWT ausentes (dev)
 ```
 
 ---
-
-## Notas de seguridad
-
-- En producción el puerto 3306 de MySQL **no está expuesto** al host.
-- Nginx y PHP-FPM corren en **contenedores separados** — si nginx es comprometido no tiene acceso al código PHP ni a PHP-FPM directamente más allá del socket FastCGI.
-- Los secretos de MySQL se gestionan con **Docker Secrets**, no como variables de entorno.
-- `.env.prod` y `secrets/` están en `.gitignore`.

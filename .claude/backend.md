@@ -1,4 +1,4 @@
-# Skill: Backend — Symfony 7.3 + API Platform 4
+# Skill: Backend — Symfony 7.4 LTS + API Platform 4
 
 Lee este archivo completo antes de generar cualquier código de backend.
 
@@ -8,12 +8,12 @@ Lee este archivo completo antes de generar cualquier código de backend.
 
 | Paquete | Versión |
 |---|---|
-| PHP | 8.3+ |
-| Symfony | 7.x |
+| PHP | 8.5 en Docker |
+| Symfony | 7.4.x |
 | API Platform | 4.x |
 | LexikJWTAuthenticationBundle | 3.x |
 | PhpSpreadsheet | 2.x |
-| DomPDF | 2.x |
+| DomPDF | 3.x |
 | Doctrine ORM | 3.x |
 | PHPUnit | 11.x |
 

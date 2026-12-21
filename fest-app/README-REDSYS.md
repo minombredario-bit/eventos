@@ -150,7 +150,7 @@ Solicitar a tu banco la activación de estos módulos antes de ir a producción.
 # .env.local (nunca en VCS)
 REDSYS_MERCHANT_CODE=999008881          # Pruebas: 999008881
 REDSYS_MERCHANT_TERMINAL=001
-REDSYS_SECRET_KEY=sq7HjrUOBfKmC576ILgskD5srU870gJ7  # Pruebas
+REDSYS_SECRET_KEY=
 REDSYS_ENDPOINT_URL=https://sis-t.redsys.es:25443/sis/realizarPago
 REDSYS_REST_URL=https://sis-t.redsys.es:25443/sis/rest/trataPeticionREST
 REDSYS_CURRENCY=978

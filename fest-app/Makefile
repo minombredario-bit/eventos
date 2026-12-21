@@ -59,21 +59,13 @@ fix-perms: ## Corrige permisos del directorio var/ en el contenedor PHP (dev)
 	$(COMPOSE_DEV) exec --user root php sh /var/www/html/scripts/fix_var_permissions.sh
 
 jwt-keys: ## Genera las claves JWT (dev)
-	$(COMPOSE_DEV) exec --user www-data php php bin/console lexik:jwt:generate-keypair --overwrite
+	cd backend && php bin/console lexik:jwt:generate-keypair --skip-if-exists
 
 # ── FTP ──────────────────────────────────────────
 
-ftp-info: ## Muestra la configuración FTP activa
-	@echo "─────────────────────────────────────────"
-	@echo " FTP Dev"
-	@echo "  Host : localhost"
-	@echo "  Puerto: 21"
-	@echo "  Usuario: ftpuser"
-	@echo "  Contraseña: ftppass_dev"
-	@echo "  Directorio remoto: /var/www/html"
-	@echo "─────────────────────────────────────────"
-	@echo " Modo pasivo: 30000-30009"
-	@echo "─────────────────────────────────────────"
+ftp-info: ## SFTP local
+	@echo "SFTP localhost:2223 / sftpuser (SFTP_USER_PASS)"
+	@echo "Directorio remoto: /var/www/html"
 
 # ── Frontend Angular ──────────────────────────────
 
@@ -82,6 +74,6 @@ frontend-build: ## Compila Angular para producción
 
 frontend-deploy: frontend-build ## Compila y sube el dist por FTP a producción
 	@echo "Sube la carpeta frontend/dist/frontend/ por FTP a /var/www/angular/"
-	@echo "Host: $$(grep PUBLICHOST .env.prod | cut -d= -f2)"
+	@echo "Host: $(PUBLICHOST)"
 	@echo "Dir remoto: /var/www/angular"
 	@echo "Puedes usar: lftp -u ftpuser,pass ftp://host -e 'mirror -R frontend/dist/frontend/ /var/www/angular/; quit'"

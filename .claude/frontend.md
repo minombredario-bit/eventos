@@ -1,4 +1,4 @@
-# Skill: Frontend — Angular 18 + PWA
+# Skill: Frontend — Angular + PWA
 
 Lee este archivo completo antes de generar cualquier código de frontend.
 
@@ -8,12 +8,11 @@ Lee este archivo completo antes de generar cualquier código de frontend.
 
 | Paquete | Versión |
 |---|---|
-| Angular | 18.x |
-| Angular Material | 18.x |
-| @angular/pwa | 18.x |
+| Angular | ver fest-app/frontend/package-lock.json |
+| @angular/pwa | ver fest-app/frontend/package-lock.json |
 | RxJS | 7.x |
-| TypeScript | 5.x |
-| @angular/service-worker | 18.x |
+| TypeScript | ver package-lock.json |
+| @angular/service-worker | ver fest-app/frontend/package-lock.json |
 
 ---
 

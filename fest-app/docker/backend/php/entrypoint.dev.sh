@@ -1,11 +1,19 @@
 #!/bin/sh
 set -e
 
+# Check bind mount permissions before touching volumes or running migrations.
+if ! su -s /bin/sh -c 'cd /var/www/html && test -r config/secrets/dev/dev.decrypt.private.php && test -s config/secrets/dev/dev.list.php && test -s config/jwt/private.pem && test -r config/jwt/private.pem && test -s config/jwt/public.pem && test -r config/jwt/public.pem' www-data; then
+    echo "[entrypoint] Missing or unreadable Symfony configuration or JWT files for www-data" >&2
+    exit 1
+fi
+
 # SSH / SFTP
 ssh-keygen -A 2>/dev/null || true
 
-SFTP_PASS="${SFTP_USER_PASS:-sftppass_dev}"
-echo "sftpuser:${SFTP_PASS}" | chpasswd
+SFTP_PASS=$(cat /run/secrets/sftp_password)
+: "${SFTP_PASS:?Missing SFTP password}"
+printf 'sftpuser:%s\n' "$SFTP_PASS" | chpasswd
+unset SFTP_PASS
 
 mkdir -p /home/sftpuser/.ssh
 chmod 700 /home/sftpuser/.ssh
@@ -36,7 +44,7 @@ if [ -d /legacy-app-data/public/uploads ] && [ -z "$(ls -A /var/www/html/public/
 fi
 
 if [ -f /var/www/html/scripts/fix_var_permissions.sh ]; then
-    sh /var/www/html/scripts/fix_var_permissions.sh
+    bash /var/www/html/scripts/fix_var_permissions.sh
 else
     mkdir -p /var/www/html/var/cache/dev /var/www/html/var/log
     chown -R www-data:www-data /var/www/html/var

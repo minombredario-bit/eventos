@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Check bind mount permissions before touching volumes or running migrations.
+if ! su -s /bin/sh -c 'cd /var/www/html && test -r config/secrets/prod/prod.decrypt.private.php && test -s config/secrets/prod/prod.list.php && test -s config/jwt/private.pem && test -r config/jwt/private.pem && test -s config/jwt/public.pem && test -r config/jwt/public.pem' www-data; then
+    echo "[entrypoint] Missing or unreadable Symfony configuration or JWT files for www-data" >&2
+    exit 1
+fi
+
 echo "[entrypoint] Iniciando en modo producción..."
 
 cd /var/www/html
@@ -48,13 +54,9 @@ find var/ -type d -exec chmod 2775 {} +
 find var/ -type f -exec chmod 0664 {} +
 echo "[fix-var] Permisos OK"
 
-# ── Cache warmup (con output completo para debug) ─────────────
 echo "[entrypoint] Calentando cache de Symfony..."
-WARMUP_OUTPUT=$(run_as_www_data 'php bin/console cache:warmup --env=prod --no-debug 2>&1')
-WARMUP_EXIT=$?
-if [ $WARMUP_EXIT -ne 0 ]; then
-    echo "[entrypoint] ERROR: cache:warmup falló (exit $WARMUP_EXIT):"
-    echo "$WARMUP_OUTPUT"
+if ! run_as_www_data 'php bin/console cache:warmup --env=prod --no-debug' >/dev/null 2>&1; then
+    echo "[entrypoint] Symfony cache:warmup failed" >&2
     exit 1
 fi
 echo "[entrypoint] Cache OK"
@@ -62,37 +64,18 @@ echo "[entrypoint] Cache OK"
 # ── Migraciones ───────────────────────────────────────────────
 echo "[entrypoint] Ejecutando migraciones..."
 set +e
-MIGRATION_OUTPUT=$(run_as_www_data 'php bin/console doctrine:migrations:migrate --no-interaction --env=prod 2>&1')
+run_as_www_data 'php bin/console doctrine:migrations:migrate --no-interaction --env=prod' >/dev/null 2>&1
 MIGRATION_EXIT=$?
 set -e
-echo "$MIGRATION_OUTPUT"
 if [ $MIGRATION_EXIT -ne 0 ]; then
     echo "[entrypoint] AVISO: migraciones fallaron (exit $MIGRATION_EXIT) — continuando"
 fi
 
-# ── JWT keys ─────────────────────────────────────
-echo "[entrypoint] Verificando claves JWT..."
-
-mkdir -p config/jwt
-
-if [ ! -f config/jwt/private.pem ] || [ ! -f config/jwt/public.pem ]; then
-    echo "[entrypoint] Generando claves JWT..."
-
-    run_as_www_data 'php bin/console lexik:jwt:generate-keypair --skip-if-exists --no-interaction'
-else
-    echo "[entrypoint] Claves JWT OK"
-fi
-
-chown -R www-data:www-data config/jwt
-chmod 640 config/jwt/*.pem 2>/dev/null || true
-
-# ── Superadmin ────────────────────────────────────────────────
 echo "[entrypoint] Verificando superadmin..."
 set +e
-SUPERADMIN_OUTPUT=$(run_as_www_data 'php bin/console app:ensure-superadmin --no-interaction 2>&1')
+run_as_www_data 'php bin/console app:ensure-superadmin --no-interaction' >/dev/null 2>&1
 SUPERADMIN_EXIT=$?
 set -e
-echo "$SUPERADMIN_OUTPUT"
 if [ $SUPERADMIN_EXIT -ne 0 ]; then
     echo "[entrypoint] AVISO: ensure-superadmin falló (exit $SUPERADMIN_EXIT) — continuando"
 fi

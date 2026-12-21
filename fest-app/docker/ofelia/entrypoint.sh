@@ -9,6 +9,7 @@
 #   OFELIA_MAIL_FROM        → remitente (por defecto: ofelia@festapp.local)
 
 set -e
+umask 077
 
 if [ "$#" -gt 0 ]; then
     exec ofelia "$@"
@@ -44,6 +45,9 @@ if [ -n "${OFELIA_SMTP_USER}" ]; then
     echo "smtp-user = ${OFELIA_SMTP_USER}" >> "${CONFIG_FILE}"
 fi
 
+if [ -s /run/secrets/smtp_password ]; then
+    OFELIA_SMTP_PASSWORD=$(cat /run/secrets/smtp_password)
+fi
 if [ -n "${OFELIA_SMTP_PASSWORD}" ]; then
     echo "smtp-password = ${OFELIA_SMTP_PASSWORD}" >> "${CONFIG_FILE}"
 fi
@@ -52,7 +56,5 @@ echo "" >> "${CONFIG_FILE}"
 
 cat "${JOB_FILE}" >> "${CONFIG_FILE}"
 
-echo "[ofelia] Config generada:"
-cat "${CONFIG_FILE}"
 
 exec ofelia daemon --config "${CONFIG_FILE}"

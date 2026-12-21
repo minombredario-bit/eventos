@@ -1,5 +1,5 @@
 # config/packages/redsys.yaml
-# Copiar .env.redsys.dist a .env.local y rellenar las variables
+# Usar Symfony Secrets por entorno.
 
 parameters:
     # Código de comercio asignado por Redsys
@@ -29,7 +29,7 @@ parameters:
 # ─────────────────────────────────────────────────────────────
 # REDSYS_MERCHANT_CODE=123456789
 # REDSYS_MERCHANT_TERMINAL=001
-# REDSYS_SECRET_KEY=<clave en Base64 de tu banco>
+# REDSYS_SECRET_KEY=
 # REDSYS_ENDPOINT_URL=https://sis-t.redsys.es:25443/sis/realizarPago
 # REDSYS_REST_URL=https://sis-t.redsys.es:25443/sis/rest/trataPeticionREST
 # REDSYS_CURRENCY=978

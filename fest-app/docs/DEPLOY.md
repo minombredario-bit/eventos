@@ -1,8 +1,10 @@
+> Docker, JWT y secretos por entorno se documentan en [Modernizacion](VALIDACION.md). Las rutas de esta guia son relativas a fest-app.
+
 # Guía de despliegue
 
 ## Requisitos del servidor
 
-- PHP 8.3+ con extensiones: pdo_mysql, intl, openssl, zip
+- PHP 8.5 con extensiones: pdo_mysql, intl, openssl, zip
 - MySQL 8 o MariaDB 11
 - Node.js 20+ (solo para build del frontend)
 - Nginx o Apache
@@ -12,20 +14,12 @@
 ```bash
 cd backend
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod APP_SECRET=<secret> php bin/console doctrine:migrations:migrate --no-interaction
+APP_ENV=prod php bin/console doctrine:migrations:migrate --no-interaction
 APP_ENV=prod php bin/console cache:clear
-php bin/console lexik:jwt:generate-keypair
+php bin/console lexik:jwt:generate-keypair --skip-if-exists
 ```
 
-Configurar en `.env.local`:
-
-```
-APP_ENV=prod
-APP_SECRET=<random32chars>
-DATABASE_URL="mysql://user:pass@localhost:3306/falles_prod"
-JWT_PASSPHRASE=<passphrase>
-CORS_ALLOW_ORIGIN='^https://tudominio\.com$'
-```
+Preparar el vault y los archivos montados siguiendo [el procedimiento de secretos](VALIDACION.md).
 
 ## Frontend
 

@@ -8,6 +8,10 @@ if (method_exists(Dotenv::class, 'bootEnv')) {
     (new Dotenv())->bootEnv(dirname(__DIR__).'/.env');
 }
 
+if (($_SERVER['APP_ENV'] ?? null) === 'test' && empty($_SERVER['APP_SECRET'])) {
+    $_SERVER['APP_SECRET'] = $_ENV['APP_SECRET'] = bin2hex(random_bytes(32));
+}
+
 if ($_SERVER['APP_DEBUG']) {
     umask(0000);
 }

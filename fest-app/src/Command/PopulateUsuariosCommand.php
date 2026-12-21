@@ -33,6 +33,11 @@ class PopulateUsuariosCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $pass = $_ENV['FIXTURE_PASSWORD'] ?? getenv('FIXTURE_PASSWORD');
+        if (!$pass) {
+            throw new \RuntimeException('FIXTURE_PASSWORD is required.');
+        }
+
         // Asegurar una Entidad de prueba
         $entidadRepo = $this->em->getRepository(Entidad::class);
         /** @var Entidad|null $entidad */
@@ -57,14 +62,14 @@ class PopulateUsuariosCommand extends Command
 
         // Crear 3 usuarios de prueba
         $usuariosData = [
-            ['Ana', 'Gonzalez', 'ana.gonzalez@example.com', 'password'],
-            ['Luis', 'Martinez', 'luis.martinez@example.com', 'password'],
-            ['Sofía', 'Perez', 'sofia.perez@example.com', 'password'],
+            ['Ana', 'Gonzalez', 'ana.gonzalez@example.com'],
+            ['Luis', 'Martinez', 'luis.martinez@example.com'],
+            ['Sofía', 'Perez', 'sofia.perez@example.com'],
         ];
 
         $insertados = 0;
         foreach ($usuariosData as $idx => $ud) {
-            [$nombre, $apellidos, $email, $pass] = $ud;
+            [$nombre, $apellidos, $email] = $ud;
             // Evita duplicados por email
             $repo = $this->em->getRepository(Usuario::class);
             $existing = $repo->findOneBy(['email' => $email]);

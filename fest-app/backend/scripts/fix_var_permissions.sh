@@ -26,12 +26,7 @@ echo "[fix-var] setting directory permissions (2775) and file permissions (0664)
 find "$VAR_DIR" -type d -exec chmod 2775 {} +
 find "$VAR_DIR" -type f -exec chmod 0664 {} +
 
-echo "[fix-var] clearing old cache and logs (safe to keep, will ignore missing files)"
-rm -rf "$VAR_DIR/cache"/* || true
-rm -rf "$VAR_DIR/log"/* || true
-
-echo "[fix-var] ensuring Symfony cache dir for APP_ENV=${APP_ENV_VALUE}"
-mkdir -p "$VAR_DIR/cache/$APP_ENV_VALUE"
+install -d -o www-data -g www-data -m 2775 "$VAR_DIR/cache/$APP_ENV_VALUE"
 
 if [ "$APP_ENV_VALUE" = "dev" ]; then
   echo "[fix-var] dev mode detected, skipping cache warmup"

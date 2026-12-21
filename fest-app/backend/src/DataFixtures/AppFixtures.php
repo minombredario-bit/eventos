@@ -40,6 +40,11 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
 
     public function load(ObjectManager $manager): void
     {
+        $password = $_ENV['FIXTURE_PASSWORD'] ?? getenv('FIXTURE_PASSWORD');
+        if (!$password) {
+            throw new \RuntimeException('FIXTURE_PASSWORD is required.');
+        }
+
         // ============================================
         // 1. Crear Entidad de prueba
         // ============================================
@@ -74,7 +79,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $superadmin->setApellidos('Martínez Super');
         $superadmin->setEmail('superadmin@example.com');
         $superadmin->setTelefono('600111222');
-        $superadmin->setPassword($this->passwordHasher->hashPassword($superadmin, 'super123'));
+        $superadmin->setPassword($this->passwordHasher->hashPassword($superadmin, $password));
         $superadmin->setRoles(['ROLE_SUPERADMIN']);
         $superadmin->setActivo(true);
         $superadmin->setTipoPersona(TipoPersonaEnum::ADULTO);
@@ -89,7 +94,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $adminEntidad->setApellidos('García Admin');
         $adminEntidad->setEmail('admin.demo@festapp.local');
         $adminEntidad->setTelefono('600222333');
-        $adminEntidad->setPassword($this->passwordHasher->hashPassword($adminEntidad, 'admin123'));
+        $adminEntidad->setPassword($this->passwordHasher->hashPassword($adminEntidad, $password));
         $adminEntidad->setRoles(['ROLE_ADMIN_ENTIDAD']);
         $adminEntidad->setActivo(true);
         $adminEntidad->setTipoPersona(TipoPersonaEnum::ADULTO);
@@ -104,7 +109,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $usuario1->setApellidos('Pérez López');
         $usuario1->setEmail('juan.perez@example.com');
         $usuario1->setTelefono('600333444');
-        $usuario1->setPassword($this->passwordHasher->hashPassword($usuario1, 'user123'));
+        $usuario1->setPassword($this->passwordHasher->hashPassword($usuario1, $password));
         $usuario1->setRoles(['ROLE_USER']);
         $usuario1->setActivo(true);
         $usuario1->setTipoPersona(TipoPersonaEnum::ADULTO);
@@ -119,7 +124,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $usuario2->setApellidos('Rodríguez Sánchez');
         $usuario2->setEmail('ana.rodriguez@example.com');
         $usuario2->setTelefono('600444555');
-        $usuario2->setPassword($this->passwordHasher->hashPassword($usuario2, 'user123'));
+        $usuario2->setPassword($this->passwordHasher->hashPassword($usuario2, $password));
         $usuario2->setRoles(['ROLE_USER']);
         $usuario2->setActivo(true);
         $usuario2->setTipoPersona(TipoPersonaEnum::ADULTO);
@@ -136,7 +141,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $relacionadoConyuge->setApellidos('Pérez García');
         $relacionadoConyuge->setEmail('elena.perez@example.com');
         $relacionadoConyuge->setTelefono('600555111');
-        $relacionadoConyuge->setPassword($this->passwordHasher->hashPassword($relacionadoConyuge, 'user123'));
+        $relacionadoConyuge->setPassword($this->passwordHasher->hashPassword($relacionadoConyuge, $password));
         $relacionadoConyuge->setRoles(['ROLE_USER']);
         $relacionadoConyuge->setActivo(true);
         $relacionadoConyuge->setTipoPersona(TipoPersonaEnum::ADULTO);
@@ -150,7 +155,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
         $relacionadoHijo->setApellidos('Pérez Pérez');
         $relacionadoHijo->setEmail('pablo.perez@example.com');
         $relacionadoHijo->setTelefono('600555222');
-        $relacionadoHijo->setPassword($this->passwordHasher->hashPassword($relacionadoHijo, 'user123'));
+        $relacionadoHijo->setPassword($this->passwordHasher->hashPassword($relacionadoHijo, $password));
         $relacionadoHijo->setRoles(['ROLE_USER']);
         $relacionadoHijo->setActivo(true);
         $relacionadoHijo->setTipoPersona(TipoPersonaEnum::INFANTIL);

@@ -13,12 +13,16 @@ services:
             timeout: 5s
             retries: 5
             start_period: 60s
-        env_file:
-            - .env.prod
+        secrets:
+            - source: jwt_private
+              target: /var/www/html/config/jwt/private.pem
+            - source: jwt_public
+              target: /var/www/html/config/jwt/public.pem
         environment:
             APP_ENV: prod
             APP_DEBUG: "0"
         volumes:
+            - ${FEST_SECRETS_DIR:-./secrets/prod}/vault/prod:/var/www/html/config/secrets/prod:ro
             - uploads_data:/var/www/html/public/uploads
             - ./storage/uploads:/legacy-uploads:ro
         extra_hosts:
@@ -76,8 +80,16 @@ services:
         depends_on:
             php:
                 condition: service_healthy
-        env_file:
-            - .env.prod
+        environment:
+            OFELIA_SMTP_HOST: "${OFELIA_SMTP_HOST:-mailpit}"
+            OFELIA_SMTP_PORT: "${OFELIA_SMTP_PORT:-1025}"
+            OFELIA_SMTP_USER: "${OFELIA_SMTP_USER:-}"
+            OFELIA_MAIL_FROM: "${OFELIA_MAIL_FROM:-ofelia@festivapp.es}"
+            SUPERADMIN_EMAIL: "${SUPERADMIN_EMAIL:-superadmin@festivapp.es}"
+        secrets:
+            - smtp_password
+        tmpfs:
+            - /tmp
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock:ro
             - ./docker/ofelia/jobs.ini:/etc/ofelia/jobs.ini:ro
@@ -98,3 +110,11 @@ networks:
 
     frontend:
         driver: bridge
+
+secrets:
+    jwt_private:
+        file: ${FEST_SECRETS_DIR:-./secrets/prod}/private.pem
+    jwt_public:
+        file: ${FEST_SECRETS_DIR:-./secrets/prod}/public.pem
+    smtp_password:
+        file: ${FEST_SECRETS_DIR:-./secrets/prod}/smtp_password

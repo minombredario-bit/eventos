@@ -1,4 +1,4 @@
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine
 
 COPY docker/backend/nginx/default.prod.conf /etc/nginx/conf.d/default.conf
 COPY backend/public /var/www/html/public

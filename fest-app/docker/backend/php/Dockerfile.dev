@@ -2,7 +2,7 @@
 # Dockerfile.dev  –  PHP-FPM + SFTP para desarrollo
 # Context de build: raíz del proyecto (.)
 # ────────────────────────────────────────────────
-FROM php:8.2-fpm
+FROM php:8.5-fpm
 
 # ── Dependencias del sistema ──────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -17,15 +17,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgd-dev \
     openssh-server \
     $PHPIZE_DEPS \
+    && rm -f /etc/ssh/ssh_host_* \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Extensiones PHP ───────────────────────────────
-RUN docker-php-ext-install \
+RUN docker-php-ext-install -j4 \
     pdo_mysql \
     mbstring \
     zip \
     intl \
-    opcache \
     gd \
     bcmath
 
@@ -50,28 +50,29 @@ RUN mkdir -p /var/run/sshd \
     && echo "AllowUsers sftpuser" >> /etc/ssh/sshd_config
 
 # ── Composer ─────────────────────────────────────
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # ── Código de la aplicación ───────────────────────
 # Se copia en la imagen para sembrar el volumen app_data
 # en la primera arrancada. En dev puedes sobreescribir
 # ficheros individuales via SFTP desde PhpStorm.
 WORKDIR /var/www/html
-COPY backend/ .
+COPY --chown=www-data:www-data backend/ .
+RUN sed -i 's/\r$//' scripts/fix_var_permissions.sh
 
 # Instalar dependencias PHP
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-interaction --optimize-autoloader
+RUN composer install --no-scripts --no-interaction --optimize-autoloader
 
 # Permisos Symfony
 RUN mkdir -p /var/www/html/var/cache /var/www/html/var/log \
- && chown -R www-data:www-data /var/www/html \
+ && chown -R www-data:www-data /var/www/html/var \
  && find /var/www/html/var -type d -exec chmod 2775 {} \; \
  && find /var/www/html/var -type f -exec chmod 0664 {} \;
 
 # ── Entrypoint ────────────────────────────────────
 COPY docker/backend/php/entrypoint.dev.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 9000 22
 

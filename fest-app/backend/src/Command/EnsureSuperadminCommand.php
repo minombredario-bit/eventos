@@ -14,6 +14,7 @@ use App\Repository\EntidadRepository;
 use App\Repository\UsuarioRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -31,6 +32,10 @@ class EnsureSuperadminCommand extends Command
         private readonly UsuarioRepository $usuarioRepository,
         private readonly EntidadRepository $entidadRepository,
         private readonly UserPasswordHasherInterface $passwordHasher,
+        #[Autowire('%env(default::SUPERADMIN_EMAIL)%')]
+        private readonly ?string $superadminEmail,
+        #[Autowire('%env(default::SUPERADMIN_PASSWORD)%')]
+        private readonly ?string $superadminPassword,
     ) {
         parent::__construct();
     }
@@ -39,8 +44,8 @@ class EnsureSuperadminCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        $email    = (string) (getenv('SUPERADMIN_EMAIL')    ?: ($_ENV['SUPERADMIN_EMAIL']    ?? ''));
-        $password = (string) (getenv('SUPERADMIN_PASSWORD') ?: ($_ENV['SUPERADMIN_PASSWORD'] ?? ''));
+        $email = (string) $this->superadminEmail;
+        $password = (string) $this->superadminPassword;
 
         if ($email === '' || $password === '') {
             $io->warning('SUPERADMIN_EMAIL o SUPERADMIN_PASSWORD no configuradas. Omitiendo.');
@@ -59,7 +64,7 @@ class EnsureSuperadminCommand extends Command
             ->getOneOrNullResult();
 
         if ($existente !== null) {
-            $io->note(sprintf('Ya existe un superadmin (%s). No se crea ninguno nuevo.', $existente->getEmail()));
+            $io->note('Superadmin existente.');
             return Command::SUCCESS;
         }
 
@@ -107,7 +112,7 @@ class EnsureSuperadminCommand extends Command
         $this->entityManager->persist($superadmin);
         $this->entityManager->flush();
 
-        $io->success(sprintf('Superadmin creado correctamente: %s', $email));
+        $io->success('Superadmin creado.');
 
         return Command::SUCCESS;
     }

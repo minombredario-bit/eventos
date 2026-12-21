@@ -28,3 +28,20 @@ backend/.phpunit.cache/
 # Certificados SSL (gestiónalos fuera del repo)
 docker/nginx/ssl/
 docker/ftp/ssl/
+
+/.env.dev
+/.env.pre
+/backend/.env
+/backend/public/uploads/*
+!/backend/public/uploads/.gitkeep
+/docker/backend/nginx/ssl/
+/docker/backend/ftp/
+*.log
+*.7z
+*.pem
+*.key
+*.p12
+*.pfx
+auth.json
+
+/backend/config/reference.php

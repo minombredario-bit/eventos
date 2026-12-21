@@ -1,4 +1,4 @@
-FROM php:8.2-fpm-alpine AS php_base
+FROM php:8.5-fpm-alpine AS php_base
 
 RUN apk add --no-cache \
     icu-libs \
@@ -26,7 +26,7 @@ RUN apk add --no-cache \
         mbstring \
         zip \
         intl \
-        opcache \
+        bcmath \
         gd \
     && apk del .build-deps \
     && rm -rf /var/cache/apk/*
@@ -62,7 +62,7 @@ RUN chown -R www-data:www-data /var/www/html \
     && chmod 775 config/jwt
 
 COPY docker/backend/php/entrypoint.prod.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 9000
 
