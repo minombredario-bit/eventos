@@ -21,13 +21,9 @@ use Symfony\Component\Serializer\Annotation\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: InscripcionLineaRepository::class)]
-#[ORM\Table(
-    name: 'inscripcion_linea',
-    uniqueConstraints: [
-        new ORM\UniqueConstraint(name: 'uniq_inscripcion_linea_usuario_actividad', columns: ['usuario_id', 'actividad_id']),
-        new ORM\UniqueConstraint(name: 'uniq_inscripcion_linea_invitado_actividad', columns: ['invitado_id', 'actividad_id']),
-    ],
-)]
+#[ORM\Table(name: 'inscripcion_linea')]
+#[ORM\UniqueConstraint(name: 'uniq_inscripcion_linea_usuario_actividad', columns: ['usuario_id', 'actividad_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_inscripcion_linea_invitado_actividad', columns: ['invitado_id', 'actividad_id'])]
 #[ApiResource(
     operations: [
         new Get(security: "is_granted('INSCRIPCION_VIEW', object.getInscripcion())"),

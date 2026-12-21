@@ -10,7 +10,7 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 final class RelacionUsuarioInverseTest extends KernelTestCase
 {
-    public function test_creates_inverse_relation_when_posting_relation(): void
+    public function test_posted_family_relation_is_visible_in_both_directions(): void
     {
         self::bootKernel();
         $container = static::getContainer();
@@ -57,14 +57,14 @@ final class RelacionUsuarioInverseTest extends KernelTestCase
         $em->flush();
 
         // Set token
-        $token = new UsernamePasswordToken($admin, 'none', 'main', (array) $admin->getRoles());
+        $token = new UsernamePasswordToken($admin, 'main', $admin->getRoles());
         $container->get('security.token_storage')->setToken($token);
 
         $processor = $container->get(\App\State\RelacionUsuarioProcessor::class);
 
         $rel = new RelacionUsuario();
         $rel->setUsuarioDestino($u2);
-        $rel->setTipoRelacion(TipoRelacionEnum::PADRE);
+        $rel->setTipoRelacion(TipoRelacionEnum::FAMILIAR);
 
         $uriVariables = ['id' => $u1->getId()];
 
@@ -72,11 +72,11 @@ final class RelacionUsuarioInverseTest extends KernelTestCase
 
         $this->assertNotNull($saved->getId());
 
-        // Check that inverse exists: attribute PADRE -> inverse should be HIJO on the other side
+        // Una relación familiar se guarda una sola vez y se consulta en ambos sentidos.
         $repo = $em->getRepository(RelacionUsuario::class);
-        $inverse = $repo->findOneBy(['usuarioOrigen' => $u2, 'usuarioDestino' => $u1, 'tipoRelacion' => TipoRelacionEnum::HIJO]);
-
-        $this->assertNotNull($inverse, 'Expected inverse relation (HIJO) created.');
+        $this->assertSame($u2, $repo->findRelacionadoByUsuarioYRelacionadoId($u1, $u2->getId()));
+        $this->assertSame($u1, $repo->findRelacionadoByUsuarioYRelacionadoId($u2, $u1->getId()));
+        $this->assertCount(1, $repo->findRelacionadosByUsuario($u2));
     }
 }
 

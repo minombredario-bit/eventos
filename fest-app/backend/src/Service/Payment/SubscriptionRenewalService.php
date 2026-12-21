@@ -30,7 +30,7 @@ final class SubscriptionRenewalService
      *
      * @return array{processed: int, succeeded: int, failed: int, skipped: int}
      */
-    public function processDueRenewals(\DateTimeImmutable $asOf = null): array
+    public function processDueRenewals(?\DateTimeImmutable $asOf = null): array
     {
         $asOf ??= new \DateTimeImmutable('today');
 

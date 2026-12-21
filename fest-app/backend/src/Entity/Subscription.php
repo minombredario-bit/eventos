@@ -18,7 +18,7 @@ class Subscription
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private Uuid $id;
+    private string $id;
 
     #[ORM\ManyToOne(targetEntity: Usuario::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
@@ -102,7 +102,7 @@ class Subscription
         Usuario $usuario,
         int $monthlyAmountCents,
     ) {
-        $this->id = Uuid::v7();
+        $this->id = Uuid::v7()->toRfc4122();
         $this->usuario = $usuario;
         $this->monthlyAmountCents = $monthlyAmountCents;
         $this->status = SubscriptionStatus::PendingFirstPayment;
@@ -112,7 +112,7 @@ class Subscription
 
     public function getId(): Uuid
     {
-        return $this->id;
+        return Uuid::fromString($this->id);
     }
 
     public function getUsuario(): Usuario

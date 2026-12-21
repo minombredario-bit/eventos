@@ -56,6 +56,7 @@ class PriceCalculatorServiceTest extends TestCase
         EstadoValidacionEnum $validacion = EstadoValidacionEnum::VALIDADO
     ): Usuario {
         $usuario = $this->createMock(Usuario::class);
+        $usuario->method('getTipoPersona')->willReturn($tipo);
         // PriceCalculatorService expects methods getEstadoValidacion() and
         // getTipoUsuarioEconomico() on Usuario
         $usuario->method('getEstadoValidacion')->willReturn($validacion);
@@ -125,6 +126,19 @@ class PriceCalculatorServiceTest extends TestCase
     // ==========================================
     // RULE 3: Adult Actividad - Internal Validated
     // ==========================================
+
+    public function testFormerMemberPaysExternalPriceForAdultActivity(): void
+    {
+        $persona = $this->createPersona();
+        $persona->method('getFechaBajaCenso')->willReturn(new \DateTimeImmutable('2026-01-01'));
+        $this->assertSame(25.0, $this->calculator->calcularPrecio($this->createActividad(), $persona));
+    }
+
+    public function testChildSelectingAdultActivityPaysAdultPrice(): void
+    {
+        $persona = $this->createPersona(tipo: TipoPersonaEnum::INFANTIL);
+        $this->assertSame(12.0, $this->calculator->calcularPrecio($this->createActividad(), $persona));
+    }
 
     public function testAdultActividadForInternoValidatedReturnsInternoPrice(): void
     {

@@ -106,12 +106,18 @@ use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
         ),
         new Post(
             uriTemplate: '/eventos/{id}/cancelar',
+            read: true,
+            deserialize: false,
             security: "is_granted('EVENTO_EDIT', object)",
             processor: EventoCancelProcessor::class
         ),
         new Post(
             uriTemplate: '/eventos/{id}/force_delete',
-            security: "is_granted('ROLE_ADMIN_ENTIDAD')",
+            status: 204,
+            read: true,
+            deserialize: false,
+            output: false,
+            security: "is_granted('ROLE_SUPERADMIN')",
             processor: EventoForceDeleteProcessor::class
         ),
         new Get(

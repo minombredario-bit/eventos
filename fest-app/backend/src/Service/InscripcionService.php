@@ -65,14 +65,20 @@ class InscripcionService
             throw new UnprocessableEntityHttpException(self::ERROR_MESSAGE_INSCRIPCION_CERRADA);
         }
 
-        $isInvitado = $persona instanceof Invitado;
-
         /** @var Usuario $usuario */
         $usuario = $this->security->getUser();
 
         if (!$usuario instanceof Usuario) {
             throw new BadRequestHttpException('Usuario no autenticado');
         }
+
+        if (is_string($persona)) {
+            $persona = $this->usuarioRepository->find($persona);
+            if (!$persona instanceof Usuario) {
+                throw new BadRequestHttpException('Usuario no encontrado');
+            }
+        }
+        $isInvitado = $persona instanceof Invitado;
 
         $inscripcion = $this->inscripcionRepository->findOneByUsuarioAndEvento(
             $usuario->getId(),
@@ -92,7 +98,7 @@ class InscripcionService
 
         foreach ($lineasData as $lineaData) {
 
-            $actividadId    = $this->extractResourceId($lineaData['actividad'] ?? null);
+            $actividadId    = $this->extractResourceId($lineaData['actividad'] ?? $lineaData['actividad_id'] ?? null);
             $observaciones  = $lineaData['observaciones'] ?? null;
 
             if (!$persona || !$actividadId) {

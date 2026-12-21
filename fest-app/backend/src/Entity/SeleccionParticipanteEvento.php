@@ -19,19 +19,13 @@ use App\State\SeleccionParticipanteEventoPostProcessor;
 use App\State\SeleccionParticipantesEventoDeleteProcessor;
 
 #[ORM\Entity(repositoryClass: SeleccionParticipanteEventoRepository::class)]
-#[ORM\Table(
-    name: 'seleccion_participante_evento',
-    indexes: [
-        new ORM\Index(name: 'idx_sel_part_evento_evento', columns: ['evento_id']),
-        new ORM\Index(name: 'idx_sel_part_evento_inscrito_por', columns: ['inscrito_por_usuario_id']),
-        new ORM\Index(name: 'idx_sel_part_evento_usuario', columns: ['usuario_id']),
-        new ORM\Index(name: 'idx_sel_part_evento_invitado', columns: ['invitado_id']),
-    ],
-    uniqueConstraints: [
-        new ORM\UniqueConstraint(name: 'uniq_sel_part_evento_usuario', columns: ['evento_id', 'usuario_id']),
-        new ORM\UniqueConstraint(name: 'uniq_sel_part_evento_invitado', columns: ['evento_id', 'invitado_id']),
-    ]
-)]
+#[ORM\Table(name: 'seleccion_participante_evento')]
+#[ORM\Index(name: 'idx_sel_part_evento_evento', columns: ['evento_id'])]
+#[ORM\Index(name: 'idx_sel_part_evento_inscrito_por', columns: ['inscrito_por_usuario_id'])]
+#[ORM\Index(name: 'idx_sel_part_evento_usuario', columns: ['usuario_id'])]
+#[ORM\Index(name: 'idx_sel_part_evento_invitado', columns: ['invitado_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_sel_part_evento_usuario', columns: ['evento_id', 'usuario_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_sel_part_evento_invitado', columns: ['evento_id', 'invitado_id'])]
 #[ORM\HasLifecycleCallbacks]
 #[ApiResource(
     operations: [

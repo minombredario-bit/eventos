@@ -71,8 +71,8 @@ final class InscripcionCollectionProviderSortingTest extends TestCase
 
         $this->assertIsArray($result);
         $this->assertCount(2, $result);
-        $this->assertSame('evento-reciente', $result[0]->evento['id']);
-        $this->assertSame('evento-antiguo', $result[1]->evento['id']);
+        $this->assertSame('evento-reciente', $result[0]['evento']['id']);
+        $this->assertSame('evento-antiguo', $result[1]['evento']['id']);
     }
 
     private function createInscripcion(string $id, string $codigo, Evento $evento, Usuario $usuario): Inscripcion

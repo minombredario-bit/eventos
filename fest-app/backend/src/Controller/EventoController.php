@@ -54,14 +54,23 @@ class EventoController extends AbstractController
 
         $data = json_decode($request->getContent(), true);
 
-        if (empty($data['persona']) || !is_array($data['persona'])) {
+        $personas = isset($data['persona']) ? [$data['persona']] : ($data['personas'] ?? []);
+        if (!is_array($personas) || !array_is_list($personas) || !$personas) {
             return $this->json(['error' => 'Se requiere al menos una persona'], 400);
         }
 
-        $personaData = $data['persona'];
-
-        $usuarioId = basename($personaData['usuario']);
-        $persona = $this->usuarioRepository->find($usuarioId);
+        $usuarioId = null;
+        foreach ($personas as $linea) {
+            $iri = $linea['usuario'] ?? null;
+            if (!is_string($iri) || basename($iri) === '') {
+                return $this->json(['error' => 'Se requiere un usuario'], 400);
+            }
+            $usuarioId ??= basename($iri);
+            if ($usuarioId !== basename($iri)) {
+                return $this->json(['error' => 'Las actividades deben pertenecer al mismo usuario'], 400);
+            }
+        }
+        $persona = $usuarioId === $loggedUser->getId() ? $loggedUser : $this->usuarioRepository->find($usuarioId);
 
         if ($persona === null) {
             return $this->json(['error' => 'Usuario no encontrado'], 404);
@@ -71,7 +80,7 @@ class EventoController extends AbstractController
             $inscripcion = $this->inscripcionService->crearInscripcion(
                 $evento,
                 $persona,
-                [$personaData],
+                $personas,
             );
 
             return $this->json([

@@ -38,6 +38,7 @@ class EventosApiFunctionalTest extends WebTestCase
         $eventoId = getenv('API_TEST_EVENT_WITH_INSCRIPTIONS_ID') ?: 'test-event-with-insc';
 
         $client->request('POST', '/api/eventos/' . $eventoId . '/force_delete', [], [], [
+            'CONTENT_TYPE' => 'application/json',
             'HTTP_Authorization' => 'Bearer ' . getenv('API_TEST_SUPERADMIN_TOKEN'),
         ]);
 
@@ -59,7 +60,7 @@ class EventosApiFunctionalTest extends WebTestCase
         $this->assertTrue(in_array($client->getResponse()->getStatusCode(), [200, 201], true));
 
         $data = json_decode($client->getResponse()->getContent(), true);
-        $this->assertSame('CANCELADO', $data['estado'] ?? $data['estadoEvento'] ?? 'CANCELADO');
+        $this->assertSame(\App\Enum\EstadoEventoEnum::CANCELADO->value, $data['estado'] ?? null);
     }
 }
 

@@ -83,6 +83,7 @@ class InscripcionServicePayloadAliasTest extends TestCase
     private function buildService(ActividadEventoRepository $actividadRepo): InscripcionService
     {
         $evento = $this->createMock(Evento::class);
+        $evento->method('getEstado')->willReturn(\App\Enum\EstadoEventoEnum::PUBLICADO);
         $evento->method('estaInscripcionAbierta')->willReturn(true);
         $evento->method('getId')->willReturn('evento-1');
 
@@ -111,6 +112,7 @@ class InscripcionServicePayloadAliasTest extends TestCase
             $actividadRepo,
             $this->createMock(InvitadoRepository::class),
             $usuarioRepository,
+            $this->createConfiguredMock(\Symfony\Bundle\SecurityBundle\Security::class, ['getUser' => $usuario]),
         );
     }
 }

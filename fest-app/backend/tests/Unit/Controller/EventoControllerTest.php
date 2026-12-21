@@ -25,7 +25,15 @@ use Symfony\Component\HttpFoundation\Request;
 
 class EventoControllerTest extends TestCase
 {
-    public function testInscribirmeAcceptsActividadPayloadAndReturnsDualAliases(): void
+    public static function registrationPayloads(): iterable
+    {
+        $linea = ['usuario' => '/api/usuarios/user-1', 'actividad' => '/api/actividad_eventos/act-1'];
+        yield 'frontend' => [['persona' => $linea]];
+        yield 'legacy' => [['personas' => [$linea]]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('registrationPayloads')]
+    public function testInscribirmeAcceptsActividadPayloadAndReturnsDualAliases(array $body): void
     {
         $entidad = $this->createConfiguredMock(\App\Entity\Entidad::class, ['getId' => 'entidad-1']);
 
@@ -86,13 +94,7 @@ class EventoControllerTest extends TestCase
             $inscripcionService,
         );
 
-        $request = Request::create('/api/eventos/evento-1/inscribirme', 'POST', [], [], [], [], json_encode([
-            'personas' => [[
-                'usuario' => '/api/usuarios/user-1',
-                'actividad' => '/api/actividad_eventos/act-1',
-            ]],
-        ],
-            \JSON_THROW_ON_ERROR));
+        $request = Request::create('/api/eventos/evento-1/inscribirme', 'POST', [], [], [], [], json_encode($body, \JSON_THROW_ON_ERROR));
 
         $response = $controller->inscribirme('evento-1', $request);
         $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -172,28 +174,52 @@ class EventoControllerTest extends TestCase
         $this->assertNull($response->headers->get('Link'));
     }
 
-    public function testActividadesCanonicalRouteDoesNotReturnDeprecationHeaders(): void
+    public function testInscribirmeDoesNotAttributeDifferentParticipantsToTheFirstUser(): void
     {
-        $evento = $this->createConfiguredMock(\App\Entity\Evento::class, [
-            'getActividades' => new ArrayCollection([]),
-        ]);
-
-        $eventoRepository = $this->createMock(EventoRepository::class);
-        $eventoRepository->method('find')->with('evento-1')->willReturn($evento);
-
+        $entidad = $this->createConfiguredMock(\App\Entity\Entidad::class, ['getId' => 'entidad-1']);
+        $evento = $this->createConfiguredMock(\App\Entity\Evento::class, ['getEntidad' => $entidad]);
+        $service = $this->createMock(InscripcionService::class);
+        $service->expects($this->never())->method('crearInscripcion');
         $controller = $this->buildController(
-            $this->createMock(Usuario::class),
-            $eventoRepository,
+            $this->createConfiguredMock(Usuario::class, ['getId' => 'user-1', 'getEntidad' => $entidad]),
+            $this->createConfiguredMock(EventoRepository::class, ['find' => $evento]),
             $this->createMock(InscripcionRepository::class),
             $this->createMock(InvitadoRepository::class),
             $this->createMock(UsuarioRepository::class),
             $this->createMock(SeleccionParticipanteEventoRepository::class),
+            $service,
         );
+        $request = Request::create('/api/eventos/evento-1/inscribirme', 'POST', [], [], [], [], json_encode([
+            'personas' => [
+                ['usuario' => 'user-1', 'actividad' => 'act-1'],
+                ['usuario' => 'user-2', 'actividad' => 'act-2'],
+            ],
+        ], JSON_THROW_ON_ERROR));
+        $this->assertSame(400, $controller->inscribirme('evento-1', $request)->getStatusCode());
+    }
 
+    private function getOperation(string $resource, string $template): \ApiPlatform\Metadata\HttpOperation
+    {
+        $attributes = (new \ReflectionClass($resource))->getAttributes(\ApiPlatform\Metadata\ApiResource::class);
+        foreach ($attributes as $attribute) {
+            foreach ($attribute->newInstance()->getOperations() as $operation) {
+                if ($operation->getUriTemplate() === $template && $operation->getMethod() === 'GET') {
+                    return $operation;
+                }
+            }
+        }
+        $this->fail("GET $template is not registered");
+    }
+
+    public function testActividadesCanonicalRouteDoesNotReturnDeprecationHeaders(): void
+    {
+        $operation = $this->getOperation(ActividadEvento::class, '/actividad_eventos');
+        $this->assertInstanceOf(\ApiPlatform\Metadata\GetCollection::class, $operation);
+        $this->assertNull($operation->getDeprecationReason());
         $request = Request::create('/api/actividad_eventos', 'GET', ['evento' => 'evento-1']);
-        $request->attributes->set('_route', 'api_actividad_eventos_by_evento');
-
-        $response = $controller->actividades($request);
+        $response = (new \ApiPlatform\State\Processor\RespondProcessor())->process(
+            '[]', $operation, [], ['request' => $request],
+        );
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertNull($response->headers->get('Deprecation'));
@@ -203,145 +229,77 @@ class EventoControllerTest extends TestCase
 
     public function testGetApuntadosIncludesSelectedInvitadoWhenStillActive(): void
     {
-        $entidad = $this->createConfiguredMock(\App\Entity\Entidad::class, [
-            'getId' => 'entidad-1',
-        ]);
-
-        $evento = $this->createConfiguredMock(\App\Entity\Evento::class, [
-            'getId' => 'evento-1',
-            'getTitulo' => 'Comida de abril',
-            'getFechaEvento' => new \DateTimeImmutable('2026-04-01'),
-            'getEntidad' => $entidad,
-        ]);
-
-        $usuario = $this->createConfiguredMock(Usuario::class, [
-            'getId' => 'user-1',
-            'getEntidad' => $entidad,
-        ]);
-
-        $invitadoSeleccionado = (new Invitado())
-            ->setNombre('Ana')
-            ->setApellidos('Invitada');
-
-        $seleccion = (new SeleccionParticipanteEvento())
-            ->setEvento($evento)
-            ->setInscritoPorUsuario($usuario)
-            ->setUsuario(null)
-            ->setInvitado($invitadoSeleccionado);
-
-        $eventoRepository = $this->createMock(EventoRepository::class);
-        $eventoRepository->method('find')->with('evento-1')->willReturn($evento);
-
-        $invitadoRepository = $this->createMock(InvitadoRepository::class);
-        $invitadoRepository
-            ->method('resolveHouseholdUserIds')
-            ->with($usuario)
-            ->willReturn(['user-1']);
-
-        $invitadoRepository
-            ->expects($this->once())
-            ->method('findActiveByIdAndEventoAndHouseholdUsuario')
-            ->with((string) $invitadoSeleccionado->getId(), $evento, $usuario)
-            ->willReturn($invitadoSeleccionado);
-
-        $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
-        $seleccionRepository
-            ->method('findByEventoAndInscritoPorUsuarioIds')
-            ->with($evento, ['user-1'])
-            ->willReturn([$seleccion]);
-
-        $inscripcion = $this->createConfiguredMock(\App\Entity\Inscripcion::class, [
-            'getId' => 'insc-1',
-            'getLineas' => new ArrayCollection([]),
-        ]);
-
-        $inscripcionRepository = $this->createMock(InscripcionRepository::class);
-        $inscripcionRepository
-            ->method('findOneByInvitadoAndEvento')
-            ->with((string) $invitadoSeleccionado->getId(), 'evento-1')
-            ->willReturn($inscripcion);
-
-        $controller = $this->buildController(
-            $usuario,
-            $eventoRepository,
-            $inscripcionRepository,
-            $invitadoRepository,
-            $this->createMock(UsuarioRepository::class),
-            $seleccionRepository,
-        );
-
-        $response = $controller->getApuntados('evento-1', new Request());
-        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(1, $payload['hydra:totalItems']);
-        $this->assertCount(1, $payload['hydra:member']);
-        $this->assertSame('Ana Invitada', $payload['hydra:member'][0]['nombreCompleto']);
+        $page = $this->getApuntadosForGuest(false);
+        $this->assertSame(1, $page->totalItems);
+        $this->assertCount(1, $page->member);
+        $this->assertSame('Ana Invitada', $page->member[0]->nombreCompleto);
+        $this->assertSame(['Taller'], $page->member[0]->opciones);
     }
 
     public function testGetApuntadosOmitsDeletedInvitadoFromVisibleList(): void
     {
-        $entidad = $this->createConfiguredMock(\App\Entity\Entidad::class, [
-            'getId' => 'entidad-1',
-        ]);
+        $page = $this->getApuntadosForGuest(true);
+        $this->assertSame(0, $page->totalItems);
+        $this->assertSame([], $page->member);
+    }
 
+    private function getApuntadosForGuest(bool $deleted): \App\Dto\ApuntadosPageOutput
+    {
+        $entidad = $this->createConfiguredMock(\App\Entity\Entidad::class, ['getId' => 'entidad-1']);
         $evento = $this->createConfiguredMock(\App\Entity\Evento::class, [
             'getId' => 'evento-1',
-            'getTitulo' => 'Comida de abril',
+            'getTitulo' => 'Evento',
             'getFechaEvento' => new \DateTimeImmutable('2026-04-01'),
             'getEntidad' => $entidad,
         ]);
-
         $usuario = $this->createConfiguredMock(Usuario::class, [
             'getId' => 'user-1',
             'getEntidad' => $entidad,
         ]);
-
-        $invitadoSeleccionado = (new Invitado())
+        $invitado = (new Invitado())
+            ->setEvento($evento)
             ->setNombre('Ana')
-            ->setApellidos('Invitada');
-
+            ->setApellidos('Invitada')
+            ->setDeletedAt($deleted ? new \DateTimeImmutable() : null);
         $seleccion = (new SeleccionParticipanteEvento())
             ->setEvento($evento)
             ->setInscritoPorUsuario($usuario)
-            ->setUsuario(null)
-            ->setInvitado($invitadoSeleccionado);
+            ->setInvitado($invitado);
 
-        $eventoRepository = $this->createMock(EventoRepository::class);
-        $eventoRepository->method('find')->with('evento-1')->willReturn($evento);
+        $eventos = $this->createMock(EventoRepository::class);
+        $eventos->expects($this->once())->method('find')->with('evento-1')->willReturn($evento);
+        $invitados = $this->createMock(InvitadoRepository::class);
+        $invitados->expects($this->once())->method('find')->with($invitado->getId())->willReturn($invitado);
+        $selecciones = $this->createMock(SeleccionParticipanteEventoRepository::class);
+        $selecciones->expects($this->once())->method('findBy')->with(['evento' => $evento])->willReturn([$seleccion]);
 
-        $invitadoRepository = $this->createMock(InvitadoRepository::class);
-        $invitadoRepository
-            ->method('resolveHouseholdUserIds')
-            ->with($usuario)
-            ->willReturn(['user-1']);
-        $invitadoRepository
-            ->expects($this->once())
-            ->method('findActiveByIdAndEventoAndHouseholdUsuario')
-            ->with((string) $invitadoSeleccionado->getId(), $evento, $usuario)
-            ->willReturn(null);
+        $linea = $this->createConfiguredMock(InscripcionLinea::class, [
+            'getInvitado' => $invitado,
+            'getEstadoLinea' => EstadoLineaInscripcionEnum::PENDIENTE,
+            'getNombreActividadSnapshot' => 'Taller',
+        ]);
+        $inscripcion = $this->createConfiguredMock(Inscripcion::class, [
+            'getId' => 'insc-1',
+            'getLineas' => new ArrayCollection([$linea]),
+        ]);
+        $inscripciones = $this->createMock(InscripcionRepository::class);
+        $inscripciones->expects($deleted ? $this->never() : $this->once())
+            ->method('findOneByInvitadoAndEvento')
+            ->with($invitado->getId(), 'evento-1')
+            ->willReturn($inscripcion);
 
-        $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
-        $seleccionRepository
-            ->method('findByEventoAndInscritoPorUsuarioIds')
-            ->with($evento, ['user-1'])
-            ->willReturn([$seleccion]);
-
-        $controller = $this->buildController(
-            $usuario,
-            $eventoRepository,
-            $this->createMock(InscripcionRepository::class),
-            $invitadoRepository,
-            $this->createMock(UsuarioRepository::class),
-            $seleccionRepository,
+        $operation = $this->getOperation(\App\Entity\Evento::class, '/eventos/{id}/apuntados');
+        $this->assertSame(\App\State\ApuntadosProvider::class, $operation->getProvider());
+        $provider = new \App\State\ApuntadosProvider(
+            $this->createConfiguredMock(\Symfony\Bundle\SecurityBundle\Security::class, ['getUser' => $usuario]),
+            $eventos, $invitados, $selecciones, $inscripciones, $this->createMock(UsuarioRepository::class),
         );
-
-        $response = $controller->getApuntados('evento-1', new Request());
-        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-
+        $page = $provider->provide($operation, ['id' => 'evento-1']);
+        $response = (new \ApiPlatform\State\Processor\RespondProcessor())->process(
+            json_encode($page, JSON_THROW_ON_ERROR), $operation, [], ['request' => new Request()],
+        );
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(0, $payload['hydra:totalItems']);
-        $this->assertSame([], $payload['hydra:member']);
+        return $page;
     }
 
     private function buildController(
@@ -361,6 +319,7 @@ class EventoControllerTest extends TestCase
                 $invitadoRepository,
                 $usuarioRepository,
                 $seleccionRepository,
+                $this->createMock(\ApiPlatform\Metadata\IriConverterInterface::class),
             ])
             ->onlyMethods(['getUser'])
             ->getMock();

@@ -5,7 +5,6 @@ namespace App\Tests\Unit\State;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\State\Pagination\ArrayPaginator;
 use ApiPlatform\State\ProviderInterface;
-use App\Dto\InscripcionCollectionOutput;
 use App\Entity\Evento;
 use App\Entity\Inscripcion;
 use App\Entity\InscripcionLinea;
@@ -81,14 +80,14 @@ final class InscripcionCollectionProviderTest extends TestCase
 
         $this->assertIsArray($result);
         $this->assertCount(1, $result);
-        $this->assertInstanceOf(InscripcionCollectionOutput::class, $result[0]);
-        $this->assertSame('evento-1', $result[0]->evento['id']);
-        $this->assertSame(17.75, $result[0]->importeTotal);
-        $this->assertSame(3.0, $result[0]->importePagado);
-        $this->assertSame('parcial', $result[0]->estadoPago);
-        $this->assertSame('confirmada', $result[0]->estadoInscripcion);
-        $this->assertCount(2, $result[0]->lineas);
-        $this->assertSame(2, $result[0]->totalLineas);
+        $this->assertIsArray($result[0]);
+        $this->assertSame('evento-1', $result[0]['evento']['id']);
+        $this->assertSame(17.75, $result[0]['importeTotal']);
+        $this->assertSame(3.0, $result[0]['importePagado']);
+        $this->assertSame('parcial', $result[0]['estadoPago']);
+        $this->assertSame('confirmada', $result[0]['estadoInscripcion']);
+        $this->assertCount(2, $result[0]['lineas']);
+        $this->assertSame(2, $result[0]['totalLineas']);
     }
 
     public function testProvideReturnsPaginatorWhenPaginationIsEnabled(): void

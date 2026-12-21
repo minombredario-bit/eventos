@@ -106,7 +106,7 @@ final class ApuntadosProvider implements ProviderInterface
     private function buildApuntados(Evento $evento, Usuario $user, ?string $search = null): array
     {
         $selecciones = $this->seleccionParticipanteEventoRepository
-            ->findByEvento($evento);
+            ->findBy(['evento' => $evento]);
 
         $seenParticipantes = [];
         $member = [];
@@ -172,7 +172,7 @@ final class ApuntadosProvider implements ProviderInterface
             } else {
                 $invitado = $this->invitadoRepository->find($participanteId);
 
-                if ($invitado === null) {
+                if ($invitado === null || $invitado->isDeleted() || $invitado->getEvento()->getId() !== $evento->getId()) {
                     continue;
                 }
 

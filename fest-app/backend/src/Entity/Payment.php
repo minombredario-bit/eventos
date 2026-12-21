@@ -19,7 +19,7 @@ class Payment
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private Uuid $id;
+    private string $id;
 
     /**
      * Número de pedido enviado a Redsys. Formato: 4 dígitos mínimo, máximo 12 alfanumérico.
@@ -134,7 +134,7 @@ class Payment
         int $amountCents,
         string $currency = '978',
     ) {
-        $this->id = Uuid::v7();
+        $this->id = Uuid::v7()->toRfc4122();
         $this->redsysOrder = $this->generateRedsysOrder();
         $this->usuario = $usuario;
         $this->type = $type;
@@ -154,7 +154,7 @@ class Payment
 
     public function getId(): Uuid
     {
-        return $this->id;
+        return Uuid::fromString($this->id);
     }
 
     public function getRedsysOrder(): string

@@ -5,7 +5,9 @@ namespace App\Service;
 use App\Entity\ActividadEvento;
 use App\Entity\Usuario;
 use App\Enum\EstadoValidacionEnum;
+use App\Enum\TipoActividadEnum;
 use App\Enum\TipoPersonaEnum;
+use App\Enum\TipoRelacionEconomicaEnum;
 
 class PriceCalculatorService
 {
@@ -20,7 +22,11 @@ class PriceCalculatorService
             return 0.0;
         }
 
-        $isAdult = $usuario->getTipoPersona() !== TipoPersonaEnum::INFANTIL;
+        $isAdult = match ($actividad->getTipoActividad()) {
+            TipoActividadEnum::ADULTO => true,
+            TipoActividadEnum::INFANTIL => false,
+            default => $usuario->getTipoPersona() !== TipoPersonaEnum::INFANTIL,
+        };
         $isInternal = $this->isPersonaValidated($usuario);
 
         if ($isAdult) {
@@ -58,7 +64,9 @@ class PriceCalculatorService
 
     private function isPersonaValidated(Usuario $usuario): bool
     {
-        return $usuario->getEstadoValidacion() === EstadoValidacionEnum::VALIDADO;
+        return $usuario->getEstadoValidacion() === EstadoValidacionEnum::VALIDADO
+            && $usuario->getTipoUsuarioEconomico() === TipoRelacionEconomicaEnum::INTERNO
+            && $usuario->getFechaBajaCenso() === null;
     }
 
     public function calculateTotal(array $lineas): float

@@ -9,6 +9,7 @@ use Ramsey\Uuid\Uuid;
 
 #[ORM\Entity(repositoryClass: PasskeyCredentialRepository::class)]
 #[ORM\Table(name: 'passkey_credential')]
+#[ORM\UniqueConstraint(name: 'UNIQ_PASSKEY_CREDENTIAL_ID', columns: ['credential_id'], options: ['lengths' => [768]])]
 #[ORM\HasLifecycleCallbacks]
 class PasskeyCredential
 {
@@ -21,7 +22,7 @@ class PasskeyCredential
     private Usuario $usuario;
 
     /** Base64URL-encoded credential ID from the authenticator */
-    #[ORM\Column(type: Types::TEXT, unique: true)]
+    #[ORM\Column(type: Types::TEXT)]
     private string $credentialId;
 
     /** PEM-encoded public key (EC P-256 or RSA) */

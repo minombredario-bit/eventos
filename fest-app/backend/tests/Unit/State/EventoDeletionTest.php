@@ -56,6 +56,9 @@ class EventoDeletionTest extends TestCase
         $removeProcessor->expects($this->once())->method('process');
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())->method('wrapInTransaction')
+            ->willReturnCallback(static fn (callable $action) => $action());
+        $entityManager->expects($this->once())->method('flush');
         // expect remove called for pago and for inscripcion (the remove of the evento
         // is delegated to the removeProcessor mock and not performed here)
         $entityManager->expects($this->exactly(2))->method('remove');
@@ -79,15 +82,45 @@ class EventoDeletionTest extends TestCase
         $processor->process($evento, $this->createMock(\ApiPlatform\Metadata\Operation::class), [], []);
     }
 
+    public function testForceDeleteRejectsNonSuperAdminBeforeWriting(): void
+    {
+        $security = $this->createMock(Security::class);
+        $security->expects($this->once())->method('isGranted')->with('ROLE_SUPERADMIN')->willReturn(false);
+        $remove = $this->createMock(ProcessorInterface::class);
+        $remove->expects($this->never())->method('process');
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->never())->method('persist');
+        $em->expects($this->never())->method('remove');
+        $processor = new EventoForceDeleteProcessor(
+            $remove,
+            $this->createMock(InscripcionRepository::class),
+            $this->createMock(PagoRepository::class),
+            $em,
+            $security,
+        );
+        $this->expectException(AccessDeniedHttpException::class);
+        $processor->process(new Evento(), $this->createMock(\ApiPlatform\Metadata\Operation::class));
+    }
+
     public function testCancelProcessorSetsEstadoAndDelegates(): void
     {
         $persistProcessor = $this->createMock(ProcessorInterface::class);
-        $persistProcessor->expects($this->once())->method('process');
-
-        $processor = new EventoCancelProcessor($persistProcessor);
+        $persistProcessor->expects($this->once())->method('process')->willReturnArgument(0);
+        $subscriptions = $this->createMock(\App\Repository\PushSubscriptionRepository::class);
+        $push = new \App\Service\PushNotificationService(
+            '', '', '', $this->createMock(EntityManagerInterface::class), $subscriptions,
+        );
+        $processor = new EventoCancelProcessor(
+            $persistProcessor,
+            new \App\Service\EventoPushNotifier($subscriptions, $push),
+        );
 
         $evento = new Evento();
+        $evento->setFechaEvento(new \DateTimeImmutable('2026-04-01'));
+        $evento->setTitulo('Evento de prueba');
+        $evento->setEntidad(new \App\Entity\Entidad());
         $result = $processor->process($evento, $this->createMock(\ApiPlatform\Metadata\Operation::class), [], []);
+        $this->assertSame($evento, $result);
 
         $this->assertSame(\App\Enum\EstadoEventoEnum::CANCELADO, $evento->getEstado());
     }

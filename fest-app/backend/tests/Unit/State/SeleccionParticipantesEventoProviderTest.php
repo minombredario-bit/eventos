@@ -31,6 +31,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $entidad->method('getId')->willReturn('entidad-1');
 
         $user = $this->createMock(Usuario::class);
+        $user->method('getId')->willReturn('u-1');
         $user->method('getEntidad')->willReturn($entidad);
 
         $evento = $this->createMock(Evento::class);
@@ -41,6 +42,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
 
         $participante = $this->createMock(Usuario::class);
         $participante->method('getId')->willReturn('u-2');
+        $participante->method('getTipoPersona')->willReturn(\App\Enum\TipoPersonaEnum::ADULTO);
         $participante->method('getNombre')->willReturn('María');
         $participante->method('getApellidos')->willReturn('García');
 
@@ -69,6 +71,8 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $lineaCancelada->method('getEstadoLinea')->willReturn(EstadoLineaInscripcionEnum::CANCELADA);
 
         $inscripcion = $this->createMock(Inscripcion::class);
+        $evento->method('getEstado')->willReturn(\App\Enum\EstadoEventoEnum::PUBLICADO);
+        $inscripcion->method('getEstadoInscripcion')->willReturn(\App\Enum\EstadoInscripcionEnum::CONFIRMADA);
         $inscripcion->method('getId')->willReturn('insc-1');
         $inscripcion->method('getCodigo')->willReturn('INS-001');
         $inscripcion->method('getEstadoPago')->willReturn(EstadoPagoEnum::PARCIAL);
@@ -85,12 +89,12 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $usuarioRepository->method('find')->with('u-2')->willReturn($participante);
 
         $inscripcionRepository = $this->createMock(InscripcionRepository::class);
-        $inscripcionRepository->method('findOneByUsuarioAndEvento')->with('u-2', 'evento-1')->willReturn($inscripcion);
+        $inscripcionRepository->method('findApuntadosByEvento')->with($evento)->willReturn([$inscripcion]);
 
         $invitadoRepository = $this->createMock(InvitadoRepository::class);
 
         $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
-        $seleccionRepository->method('findByEventoAndInscritoPorUsuario')->with($evento, $user)->willReturn([$seleccion]);
+        $this->expectSelection($seleccionRepository, $evento, $user, [$seleccion]);
 
         $provider = new SeleccionParticipantesEventoProvider(
             $security,
@@ -99,6 +103,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
             $inscripcionRepository,
             $invitadoRepository,
             $seleccionRepository,
+            $this->createMock(\App\Repository\RelacionUsuarioRepository::class),
         );
 
         $response = $provider->provide($this->createMock(Operation::class), ['eventoId' => 'evento-1']);
@@ -119,6 +124,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $entidad->method('getId')->willReturn('entidad-1');
 
         $user = $this->createMock(Usuario::class);
+        $user->method('getId')->willReturn('u-1');
         $user->method('getEntidad')->willReturn($entidad);
 
         $evento = $this->createMock(Evento::class);
@@ -156,7 +162,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
             ->willReturn(null);
 
         $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
-        $seleccionRepository->method('findByEventoAndInscritoPorUsuario')->with($evento, $user)->willReturn([$seleccion]);
+        $this->expectSelection($seleccionRepository, $evento, $user, [$seleccion]);
 
         $provider = new SeleccionParticipantesEventoProvider(
             $security,
@@ -165,6 +171,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
             $inscripcionRepository,
             $invitadoRepository,
             $seleccionRepository,
+            $this->createMock(\App\Repository\RelacionUsuarioRepository::class),
         );
 
         $response = $provider->provide($this->createMock(Operation::class), ['eventoId' => 'evento-1']);
@@ -177,6 +184,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $entidad->method('getId')->willReturn('entidad-1');
 
         $user = $this->createMock(Usuario::class);
+        $user->method('getId')->willReturn('u-1');
         $user->method('getEntidad')->willReturn($entidad);
 
         $evento = $this->createMock(Evento::class);
@@ -202,7 +210,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
         $seleccionRepository
             ->expects($this->never())
-            ->method('findByEventoAndInscritoPorUsuario');
+            ->method('createQueryBuilder');
 
         $provider = new SeleccionParticipantesEventoProvider(
             $security,
@@ -211,6 +219,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
             $inscripcionRepository,
             $invitadoRepository,
             $seleccionRepository,
+            $this->createMock(\App\Repository\RelacionUsuarioRepository::class),
         );
 
         $response = $provider->provide($this->createMock(Operation::class), ['eventoId' => 'evento-1']);
@@ -226,6 +235,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $entidad->method('getId')->willReturn('entidad-1');
 
         $user = $this->createMock(Usuario::class);
+        $user->method('getId')->willReturn('u-1');
         $user->method('getEntidad')->willReturn($entidad);
 
         $evento = $this->createMock(Evento::class);
@@ -250,7 +260,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $invitadoRepository = $this->createMock(InvitadoRepository::class);
 
         $seleccionRepository = $this->createMock(SeleccionParticipanteEventoRepository::class);
-        $seleccionRepository->method('findByEventoAndInscritoPorUsuario')->with($evento, $user)->willReturn([]);
+        $this->expectSelection($seleccionRepository, $evento, $user, []);
 
         $provider = new SeleccionParticipantesEventoProvider(
             $security,
@@ -259,6 +269,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
             $inscripcionRepository,
             $invitadoRepository,
             $seleccionRepository,
+            $this->createMock(\App\Repository\RelacionUsuarioRepository::class),
         );
 
         $response = $provider->provide($this->createMock(Operation::class), ['eventoId' => 'evento-1']);
@@ -266,5 +277,28 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $this->assertSame('evento-1', $response->eventoId);
         $this->assertSame([], $response->participantes);
         $this->assertNull($response->updatedAt);
+    }
+
+    private function expectSelection(SeleccionParticipanteEventoRepository $repository, Evento $evento, Usuario $user, array $rows): void
+    {
+        $query = $this->createMock(\Doctrine\ORM\Query::class);
+        $query->expects($this->once())->method('getResult')->willReturn($rows);
+        $builder = $this->createMock(\Doctrine\ORM\QueryBuilder::class);
+        foreach (['leftJoin', 'where', 'andWhere'] as $method) {
+            $builder->method($method)->willReturnSelf();
+        }
+        $parameters = [];
+        $builder->method('setParameter')->willReturnCallback(
+            static function ($key, $value) use (&$parameters, $builder) {
+                $parameters[$key] = $value;
+                return $builder;
+            },
+        );
+        $builder->method('getQuery')->willReturnCallback(function () use (&$parameters, $user, $evento, $query) {
+            $this->assertSame($evento, $parameters['evento']);
+            $this->assertSame($user, $parameters['user']);
+            return $query;
+        });
+        $repository->expects($this->once())->method('createQueryBuilder')->with('s')->willReturn($builder);
     }
 }

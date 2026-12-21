@@ -29,11 +29,21 @@ final class EventoForceDeleteProcessor implements ProcessorInterface
             return $this->removeProcessor->process($data, $operation, $uriVariables, $context);
         }
 
-        $user = $this->security->getUser();
         if (!$this->security->isGranted('ROLE_SUPERADMIN')) {
             throw new AccessDeniedHttpException('Necesitas ROLE_SUPERADMIN para forzar el borrado.');
         }
 
+        return $this->entityManager->wrapInTransaction(function () use ($data, $operation, $uriVariables, $context) {
+            $this->removeRegistrations($data);
+            // El listener de Evento comprueba en BD si quedan inscripciones.
+            $this->entityManager->flush();
+
+            return $this->removeProcessor->process($data, $operation, $uriVariables, $context);
+        });
+    }
+
+    private function removeRegistrations(Evento $data): void
+    {
         // Auditoría: registrar intención de borrado de forma genérica
         $audit = new Audit();
         $entityType = (new \ReflectionClass($data))->getShortName();
@@ -70,9 +80,6 @@ final class EventoForceDeleteProcessor implements ProcessorInterface
 
             $this->entityManager->remove($inscripcion);
         }
-
-        // Delegate to the standard remove processor (will call remove + flush)
-        return $this->removeProcessor->process($data, $operation, $uriVariables, $context);
     }
 }
 
