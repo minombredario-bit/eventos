@@ -1,7 +1,8 @@
 security:
     role_hierarchy:
         ROLE_SUPERADMIN: [ROLE_ADMIN]
-        ROLE_ADMIN: [ROLE_ADMIN_ENTIDAD]
+        ROLE_ADMIN: [ROLE_ADMIN_ENTIDAD, ROLE_CONTABLE]
+        ROLE_CONTABLE: [ROLE_USER]
         ROLE_ADMIN_ENTIDAD: [ROLE_EVENTO]
         ROLE_EVENTO: [ROLE_USER]
 
@@ -39,6 +40,8 @@ security:
             jwt: ~
 
     access_control:
+        - { path: '^/api/payment/notification$', methods: [POST], roles: PUBLIC_ACCESS }
+        - { path: '^/api/payment/(ok|ko)$', methods: [GET], roles: PUBLIC_ACCESS }
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
         - { path: '^/api/auth/(forgot-password|reset-password)$', methods: [POST], roles: PUBLIC_ACCESS }
         - { path: ^/api/password/reset-request, roles: PUBLIC_ACCESS }
@@ -50,5 +53,6 @@ security:
         - { path: ^/api/superadmin, roles: ROLE_SUPERADMIN }
         # ROLE_EVENTO puede acceder a rutas de eventos/actividades del área admin
         - { path: ^/api/admin/eventos, roles: [ROLE_ADMIN_ENTIDAD, ROLE_EVENTO] }
+        - { path: '^/api/admin/payments(/|$)', roles: ROLE_CONTABLE }
         - { path: ^/api/admin, roles: ROLE_ADMIN_ENTIDAD }
         - { path: ^/api, roles: ROLE_USER }

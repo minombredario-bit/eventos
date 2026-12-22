@@ -4,38 +4,38 @@ declare(strict_types=1);
 
 namespace App\Controller\Payment;
 
+use App\Repository\PaymentRepository;
 use App\Service\Payment\PaymentProcessor;
 use App\Service\Payment\RedsysService;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Controlador unificado para notificaciones y respuestas de Redsys.
+ * Controlador de callbacks de Redsys.
  *
- * Endpoints:
- * - POST /payment/notification  → Notificación server-to-server de Redsys (firma obligatoria)
- * - GET  /payment/ok            → Redirección del usuario tras pago exitoso
- * - GET  /payment/ko            → Redirección del usuario tras pago fallido/cancelado
+ * Cambios respecto a la versión base:
+ *   - ok() y ko() incluyen paymentId (UUID) en la redirección al frontend.
+ *   - El frontend puede usar paymentId directamente para polling.
+ *   - Usa el parámetro app.frontend_url del contenedor.
  */
-#[Route('/payment', name: 'payment_')]
+#[Route('/api/payment', name: 'payment_')]
 final class PaymentCallbackController extends AbstractController
 {
     public function __construct(
-        private readonly RedsysService $redsys,
+        private readonly RedsysService    $redsys,
         private readonly PaymentProcessor $processor,
-        private readonly LoggerInterface $logger,
-    ) {
-    }
+        private readonly PaymentRepository $paymentRepository,
+        private readonly LoggerInterface  $logger,
+        private readonly string $defaultUri
+    ) {}
 
     /**
-     * Notificación server-to-server (webhook) de Redsys.
-     *
-     * Redsys llama a esta URL independientemente de si el usuario completa el flujo.
-     * Es la única fuente de verdad para el estado del pago.
-     * Debe responder 200 para que Redsys no reintente.
+     * POST /api/payment/notification
+     * Webhook server-to-server de Redsys.
      */
     #[Route('/notification', name: 'notification', methods: ['POST'])]
     public function notification(Request $request): Response
@@ -44,68 +44,63 @@ final class PaymentCallbackController extends AbstractController
         $merchantParameters = $request->request->get('Ds_MerchantParameters', '');
         $signature          = $request->request->get('Ds_Signature', '');
 
-        $this->logger->info('Redsys notification received', [
-            'ip' => $request->getClientIp(),
-        ]);
-
-        // Validar firma ANTES de cualquier procesamiento
-        if (!$this->redsys->validateNotification($merchantParameters, $signature)) {
-            $this->logger->error('Invalid Redsys signature on notification', [
-                'ip'     => $request->getClientIp(),
-                'params' => mb_substr($merchantParameters, 0, 200),
-            ]);
-
-            // Devolver 200 igualmente para que Redsys no reintente con una notificación manipulada
-            return new Response('KO', Response::HTTP_OK);
-        }
-
         try {
-            $decoded = $this->redsys->decodeNotificationParams($merchantParameters);
-            $result  = $this->processor->processNotification($decoded);
-
-            $this->logger->info('Redsys notification processed', $result);
-
-            return new Response('OK', Response::HTTP_OK);
-
+            if ($signatureVersion !== 'HMAC_SHA256_V1' || !$this->redsys->validateNotification($merchantParameters, $signature)) {
+                return new Response('KO', Response::HTTP_BAD_REQUEST);
+            }
+            $result = $this->processor->processNotification($this->redsys->decodeNotificationParams($merchantParameters));
+            return $result['processed'] ? new Response('OK') : new Response('KO', Response::HTTP_BAD_REQUEST);
         } catch (\Throwable $e) {
-            $this->logger->error('Error processing Redsys notification', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            // Devolver 200 para evitar reintentos. El pago queda en pending y
-            // se puede reconciliar manualmente.
-            return new Response('ERROR', Response::HTTP_OK);
+            $this->logger->error('Error processing Redsys notification', ['exceptionType' => $e::class]);
+            return new Response('KO', Response::HTTP_SERVICE_UNAVAILABLE);
         }
     }
 
     /**
-     * Redirección del usuario tras pago exitoso.
-     * NO es la confirmación del pago — eso llega por /notification.
-     * Aquí simplemente mostramos feedback al usuario.
+     * GET /api/payment/ok
+     * Redsys redirige al usuario tras pago exitoso.
+     * Redirige a la SPA con result=ok + paymentId para polling.
      */
     #[Route('/ok', name: 'ok', methods: ['GET'])]
     public function ok(Request $request): Response
     {
         $order = $request->query->get('order', '');
 
-        $this->logger->info('User returned after successful payment', ['order' => $order]);
+        $params = ['result' => 'ok', 'order' => $order];
 
-        // Redirigir a la app con un mensaje de confirmación
-        // El estado real se actualiza por el webhook, no por esta URL
-        return $this->redirectToRoute('app_payment_success', ['order' => $order]);
+        // Añadir paymentId si encontramos el pago por redsysOrder
+        if ($order !== '') {
+            $payment = $this->paymentRepository->findOneByRedsysOrder($order);
+            if ($payment !== null) {
+                $params['paymentId'] = (string) $payment->getId();
+            }
+        }
+
+        return $this->redirect(
+            $this->defaultUri . '/eventos/pago-resultado?' . http_build_query($params)
+        );
     }
 
     /**
-     * Redirección del usuario tras pago fallido o cancelado.
+     * GET /api/payment/ko
+     * Redsys redirige al usuario tras pago fallido o cancelado.
      */
     #[Route('/ko', name: 'ko', methods: ['GET'])]
     public function ko(Request $request): Response
     {
         $order = $request->query->get('order', '');
 
-        $this->logger->info('User returned after failed/cancelled payment', ['order' => $order]);
+        $params = ['result' => 'ko', 'order' => $order];
 
-        return $this->redirectToRoute('app_payment_failed', ['order' => $order]);
+        if ($order !== '') {
+            $payment = $this->paymentRepository->findOneByRedsysOrder($order);
+            if ($payment !== null) {
+                $params['paymentId'] = (string) $payment->getId();
+            }
+        }
+
+        return $this->redirect(
+            $this->defaultUri . '/eventos/pago-resultado?' . http_build_query($params)
+        );
     }
 }
