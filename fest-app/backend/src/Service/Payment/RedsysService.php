@@ -35,6 +35,7 @@ final class RedsysService
         #[Autowire('%app.redsys.rest_url%')]
         private readonly string $restUrl,
         private readonly LoggerInterface $logger,
+        private readonly RedsysTransport $transport = new RedsysTransport(),
     ) {
     }
 
@@ -74,6 +75,7 @@ final class RedsysService
 
         // Tokenización: solicitar que Redsys guarde la tarjeta y devuelva referencia
         if (!empty($params['requestToken'])) {
+            $merchantParams['DS_MERCHANT_IDENTIFIER'] = 'REQUIRED';
             $merchantParams['DS_MERCHANT_COF_INI']  = 'S'; // S = inicio de serie COF
             $merchantParams['DS_MERCHANT_COF_TYPE'] = 'R'; // R = Recurring (recurrente)
         }
@@ -127,94 +129,92 @@ final class RedsysService
             'DS_MERCHANT_CLIENTIP'          => $params['clientIp'],
         ];
 
-        $encodedParams = base64_encode(json_encode($merchantParams, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
-        $signature = $this->sign($encodedParams, $params['order']);
+        return $this->sendRest($merchantParams);
+    }
 
+    private function sendRest(array $merchantParams): array
+    {
+        $order = $merchantParams['DS_MERCHANT_ORDER'];
+        $encoded = base64_encode(json_encode($merchantParams, JSON_THROW_ON_ERROR));
         $body = json_encode([
-            'DS_SIGNATUREVERSION'   => 'HMAC_SHA256_V1',
-            'DS_MERCHANTPARAMETERS' => $encodedParams,
-            'DS_SIGNATURE'          => $signature,
+            'Ds_SignatureVersion' => 'HMAC_SHA256_V1',
+            'Ds_MerchantParameters' => $encoded,
+            'Ds_Signature' => $this->sign($encoded, $order),
         ], JSON_THROW_ON_ERROR);
 
         try {
-            $ch = curl_init($this->restUrl);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => $body,
-                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-                CURLOPT_TIMEOUT        => 30,
-            ]);
-
-            $rawBody = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($ch);
-            curl_close($ch);
-
-            if ($rawBody === false || $curlError) {
-                throw new \RuntimeException('cURL error: ' . $curlError);
-            }
-
-            $response = json_decode($rawBody, true, 512, JSON_THROW_ON_ERROR);
-            return $this->parseRestResponse($response, $params['order']);
-
-        } catch (\Throwable $e) {
-            $this->logger->error('Redsys REST request failed', [
-                'order' => $params['order'],
-                'error' => $e->getMessage(),
-            ]);
-
+            $raw = $this->transport->post($this->restUrl, $body);
+            return $this->parseRestResponse(json_decode($raw, true, 32, JSON_THROW_ON_ERROR), $merchantParams);
+        } catch (\Throwable) {
+            $this->logger->warning('Redsys operation requires reconciliation', ['order' => $order]);
             return [
-                'success'      => false,
-                'responseCode' => null,
-                'authCode'     => null,
-                'errorMessage' => $e->getMessage(),
-                'rawResponse'  => [],
+                'success' => false, 'responseCode' => null, 'authCode' => null,
+                'errorMessage' => 'Resultado pendiente de conciliación', 'rawResponse' => [],
             ];
         }
     }
 
-    /**
-     * Valida la firma de una notificación/respuesta recibida de Redsys.
-     * Siempre validar ANTES de procesar cualquier dato de la notificación.
-     */
     public function validateNotification(string $merchantParameters, string $signature): bool
     {
-        // Extraer el número de pedido de los parámetros
-        $decoded = json_decode(base64_decode($merchantParameters), true);
-        $order   = $decoded['Ds_Order'] ?? $decoded['DS_MERCHANT_ORDER'] ?? '';
-
-        if (empty($order)) {
-            $this->logger->warning('Redsys notification missing order number');
+        try {
+            $decoded = $this->decodeNotificationParams($merchantParameters);
+            $order = $decoded['Ds_Order'] ?? null;
+            if (!is_string($order) || !preg_match('/^\d{4}[a-zA-Z0-9]{0,8}$/D', $order)) {
+                return false;
+            }
+            $received = base64_decode(strtr($signature, '-_', '+/'), true);
+            return is_string($received) && hash_equals($this->sign($merchantParameters, $order), base64_encode($received));
+        } catch (\JsonException|\UnexpectedValueException) {
             return false;
         }
-
-        $expectedSignature = $this->sign($merchantParameters, $order);
-
-        // Comparación en tiempo constante para evitar timing attacks
-        return hash_equals(
-            base64_encode(hash_hmac('sha256', $merchantParameters, $this->diversifyKey($order), true)),
-            base64_decode($signature . str_repeat('=', (4 - strlen($signature) % 4) % 4))
-        );
     }
 
-    /**
-     * Decodifica los parámetros de una notificación Redsys.
-     */
     public function decodeNotificationParams(string $merchantParameters): array
     {
-        $decoded = base64_decode($merchantParameters);
-        return json_decode($decoded, true, 512, JSON_THROW_ON_ERROR) ?? [];
+        $json = base64_decode(strtr($merchantParameters, '-_', '+/'), true);
+        $data = $json === false ? null : json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+        if (!is_array($data) || array_is_list($data)) {
+            throw new \UnexpectedValueException('Invalid Redsys payload');
+        }
+        return $data;
     }
 
-    /**
-     * Determina si una respuesta de Redsys indica éxito.
-     * Códigos de respuesta: 0000–0099 = autorizado. El resto = denegado/error.
-     */
     public function isSuccessResponse(string $responseCode): bool
     {
-        $code = (int) $responseCode;
-        return $code >= 0 && $code <= 99;
+        return preg_match('/^00\d{2}$/D', $responseCode) === 1;
+    }
+
+    public function matchesOperation(array $data, string $order, int $amount, string $currency, string $type): bool
+    {
+        foreach (['Ds_Order', 'Ds_Amount', 'Ds_Currency', 'Ds_MerchantCode', 'Ds_Terminal', 'Ds_TransactionType', 'Ds_Response'] as $name) {
+            if (!isset($data[$name]) || !(is_string($data[$name]) || is_int($data[$name]))) {
+                return false;
+            }
+        }
+        return $data['Ds_Order'] === $order
+            && $amount > 0 && preg_match('/^\d{1,12}$/D', (string) $data['Ds_Amount'])
+            && (int) $data['Ds_Amount'] === $amount
+            && (string) $data['Ds_Currency'] === $currency
+            && (string) $data['Ds_MerchantCode'] === $this->merchantCode
+            && preg_match('/^\d{1,3}$/D', (string) $data['Ds_Terminal'])
+            && (int) $data['Ds_Terminal'] === (int) $this->merchantTerminal
+            && (string) $data['Ds_TransactionType'] === $type
+            && preg_match('/^\d{4}$/D', (string) $data['Ds_Response']);
+    }
+
+    public function refund(array $params): array
+    {
+        $merchantParams = [
+            'DS_MERCHANT_AMOUNT' => (string) $params['amountCents'],
+            'DS_MERCHANT_ORDER' => $params['originalOrder'],
+            'DS_MERCHANT_MERCHANTCODE' => $this->merchantCode,
+            'DS_MERCHANT_CURRENCY' => $params['currency'],
+            'DS_MERCHANT_TRANSACTIONTYPE' => '3',
+            'DS_MERCHANT_TERMINAL' => $this->merchantTerminal,
+            'DS_MERCHANT_AUTHORISATIONCODE' => $params['authorizationCode'],
+            'DS_MERCHANT_PRODUCTDESCRIPTION' => mb_substr($params['description'] ?? 'Devolución', 0, 125, self::ENCODE_UTF8),
+        ];
+        return $this->sendRest($merchantParams) + ['refundOrder' => $params['originalOrder']];
     }
 
     public function getEndpointUrl(): string
@@ -222,77 +222,41 @@ final class RedsysService
         return $this->endpointUrl;
     }
 
-    // -------------------------------------------------------------------------
-    // Implementación de firma HMAC-SHA256 con clave diversificada
-    // -------------------------------------------------------------------------
-
     private function sign(string $merchantParameters, string $order): string
     {
-        $key = $this->diversifyKey($order);
-        return base64_encode(hash_hmac('sha256', $merchantParameters, $key, true));
-    }
-
-    /**
-     * Diversifica la clave secreta con el número de pedido usando 3DES.
-     * Esto es lo que Redsys llama "clave diversificada por pedido".
-     */
-    private function diversifyKey(string $order): string
-    {
-        $key    = base64_decode($this->secretKey);
-        $order  = str_pad($order, 8, "\0"); // Redsys: padding a 8 bytes
-
-        $cipher = 'des-ede3-cbc';
-        $iv     = str_repeat("\0", 8);
-
-        $diversified = openssl_encrypt(
-            $order,
-            $cipher,
-            $key,
-            OPENSSL_RAW_DATA,
-            $iv,
-        );
-
+        $key = base64_decode($this->secretKey, true);
+        if ($key === false || strlen($key) !== 24) {
+            throw new \RuntimeException('Invalid Redsys configuration');
+        }
+        $padded = str_pad($order, (int) ceil(strlen($order) / 8) * 8, "\0");
+        $diversified = openssl_encrypt($padded, 'des-ede3-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, str_repeat("\0", 8));
         if ($diversified === false) {
-            throw new \RuntimeException('Redsys key diversification failed: ' . openssl_error_string());
+            throw new \RuntimeException('Redsys key diversification failed');
         }
-
-        return $diversified;
+        return base64_encode(hash_hmac('sha256', $merchantParameters, $diversified, true));
     }
 
-    private function parseRestResponse(array $response, string $order): array
+    private function parseRestResponse(array $response, array $request): array
     {
-        // Validar firma de la respuesta REST
-        $params    = $response['Ds_MerchantParameters'] ?? '';
-        $signature = $response['Ds_Signature'] ?? '';
-
-        if ($params && $signature && !$this->validateNotification($params, $signature)) {
-            $this->logger->error('Redsys REST response signature invalid', ['order' => $order]);
-            return [
-                'success'      => false,
-                'responseCode' => null,
-                'authCode'     => null,
-                'errorMessage' => 'Firma de respuesta inválida',
-                'rawResponse'  => $response,
-            ];
+        $params = $response['Ds_MerchantParameters'] ?? '';
+        if (($response['Ds_SignatureVersion'] ?? '') !== 'HMAC_SHA256_V1'
+            || !$this->validateNotification($params, $response['Ds_Signature'] ?? '')) {
+            throw new \UnexpectedValueException('Invalid Redsys signature');
         }
 
-        $decoded      = $params ? $this->decodeNotificationParams($params) : $response;
-        $responseCode = (string) ($decoded['Ds_Response'] ?? $decoded['DS_RESPONSE'] ?? '9999');
-        $authCode     = (string) ($decoded['Ds_AuthorisationCode'] ?? '');
-        $success      = $this->isSuccessResponse($responseCode);
-
-        $this->logger->info('Redsys REST response', [
-            'order'        => $order,
-            'responseCode' => $responseCode,
-            'success'      => $success,
-        ]);
-
+        $data = $this->decodeNotificationParams($params);
+        $type = $request['DS_MERCHANT_TRANSACTIONTYPE'];
+        if (!$this->matchesOperation($data, $request['DS_MERCHANT_ORDER'], (int) $request['DS_MERCHANT_AMOUNT'], $request['DS_MERCHANT_CURRENCY'], $type)) {
+            throw new \UnexpectedValueException('Mismatched Redsys operation');
+        }
+        $code = (string) $data['Ds_Response'];
+        $success = $type === '3' ? $code === '0900' : $this->isSuccessResponse($code);
         return [
-            'success'      => $success,
-            'responseCode' => $responseCode,
-            'authCode'     => $authCode,
-            'errorMessage' => $success ? null : "Redsys code: {$responseCode}",
-            'rawResponse'  => $decoded,
+            'success' => $success,
+            'responseCode' => $code,
+            'authCode' => (string) ($data['Ds_AuthorisationCode'] ?? ''),
+            'errorMessage' => $success ? null : "Redsys code: {$code}",
+            'rawResponse' => array_intersect_key($data, array_flip(['Ds_Order','Ds_Amount','Ds_Currency','Ds_Response','Ds_TransactionType'])),
         ];
     }
 }

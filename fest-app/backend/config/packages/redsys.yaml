@@ -23,13 +23,3 @@ parameters:
 
     # Moneda (978 = EUR)
     app.redsys.currency: '%env(string:REDSYS_CURRENCY)%'
-
-# ─────────────────────────────────────────────────────────────
-# .env (añadir al .env del proyecto o .env.local)
-# ─────────────────────────────────────────────────────────────
-# REDSYS_MERCHANT_CODE=123456789
-# REDSYS_MERCHANT_TERMINAL=001
-# REDSYS_SECRET_KEY=
-# REDSYS_ENDPOINT_URL=https://sis-t.redsys.es:25443/sis/realizarPago
-# REDSYS_REST_URL=https://sis-t.redsys.es:25443/sis/rest/trataPeticionREST
-# REDSYS_CURRENCY=978
