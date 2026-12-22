@@ -18,23 +18,29 @@ final class EntidadLopdSanitizationTest extends KernelTestCase
 
 		$entidad = new Entidad();
 		$entidad->setNombre('Test Entidad');
-		$entidad->setSlug('test-entidad-sanitizer');
-		$entidad->setCodigoRegistro('TEST-001');
+		$suffix = bin2hex(random_bytes(5));
+		$entidad->setSlug('sanitizer-'.$suffix);
+		$entidad->setCodigoRegistro($suffix);
 		$entidad->setTemporadaActual('2026');
 		$entidad->setEmailContacto('contact@test.local');
 
 		$dirty = '<p>Hola</p><script>alert(1)</script><img src="x" onerror="alert(2)" />';
 		$entidad->setTextoLopd($dirty);
 
-		$em->persist($entidad);
-		$em->flush();
+		$em->beginTransaction();
+		try {
+			$em->persist($entidad);
+			$em->flush();
 
-		$em->refresh($entidad);
-		$stored = $entidad->getTextoLopd();
+			$em->refresh($entidad);
+			$stored = $entidad->getTextoLopd();
 
-		$this->assertStringNotContainsString('<script', $stored);
-		$this->assertStringContainsString('<p>Hola</p>', $stored);
-		$this->assertStringNotContainsString('onerror', $stored);
+			$this->assertStringNotContainsString('<script', $stored);
+			$this->assertStringContainsString('<p>Hola</p>', $stored);
+			$this->assertStringNotContainsString('onerror', $stored);
+		} finally {
+			$em->rollback();
+		}
 	}
 }
 
