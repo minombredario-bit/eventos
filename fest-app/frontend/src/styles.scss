@@ -184,6 +184,10 @@ body:has(.bottom-nav) app-install-banner {
 }
 
 body:has(app-install-banner :is(.install-banner, .ios-install-card)) {
+  .submit-bar--floating {
+    bottom: 80px;
+  }
+
   :is(.eventos-shell, .admin-shell-screen) {
     padding-bottom: 80px;
     scroll-padding-bottom: 80px;

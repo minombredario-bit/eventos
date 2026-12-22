@@ -1,4 +1,4 @@
-<div class="confirm-overlay" role="dialog" aria-modal="true">
+<dialog #dialog class="confirm-overlay" [attr.aria-label]="title()" (cancel)="onCancel()">
   <div class="confirm-panel">
     <h3 class="confirm-title">{{ title() }}</h3>
     <div class="confirm-body">
@@ -9,5 +9,4 @@
       <button type="button" class="btn btn--confirm" (click)="onConfirm()">{{ confirmLabel() }}</button>
     </div>
   </div>
-</div>
-
+</dialog>

@@ -459,6 +459,7 @@
           [confirmLabel]="cd.confirmLabel ?? 'Eliminar'"
           [cancelLabel]="cd.cancelLabel ?? 'Cancelar'"
           (confirmed)="onConfirmModal($event)"
+          (cancel)="onConfirmModal(false)"
         />
       }
     }

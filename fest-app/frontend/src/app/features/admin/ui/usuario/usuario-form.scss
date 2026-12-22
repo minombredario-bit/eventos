@@ -41,6 +41,11 @@
 
 // ─── Grid de recompensas (readonly) ──────────────────────────────────────────
 
+.chips-row .chip {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .rewards-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
