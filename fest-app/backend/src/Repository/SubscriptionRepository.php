@@ -19,12 +19,7 @@ class SubscriptionRepository extends ServiceEntityRepository
         parent::__construct($registry, Subscription::class);
     }
 
-    /**
-     * Suscripciones activas con nextBillingDate <= $asOf.
-     * Incluye las que aún tienen token válido.
-     *
-     * @return Subscription[]
-     */
+    /** @return Subscription[] */
     public function findDueForBilling(\DateTimeImmutable $asOf): array
     {
         return $this->createQueryBuilder('s')
@@ -50,5 +45,24 @@ class SubscriptionRepository extends ServiceEntityRepository
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * Suscripciones impagadas cuyo reintento toca hoy o antes.
+     *
+     * @return Subscription[]
+     */
+    public function findDueForRetry(\DateTimeImmutable $asOf): array
+    {
+        return $this->createQueryBuilder('s')
+            ->where('s.status = :status')
+            ->andWhere('s.nextRetryDate IS NOT NULL')
+            ->andWhere('s.nextRetryDate <= :asOf')
+            ->andWhere('s.definitivelyFailed = false')
+            ->setParameter('status', SubscriptionStatus::Unpaid)
+            ->setParameter('asOf', $asOf)
+            ->orderBy('s.nextRetryDate', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 }

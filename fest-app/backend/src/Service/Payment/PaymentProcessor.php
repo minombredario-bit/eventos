@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Service\Payment;
 
-use App\Entity\Inscripcion;
+use Doctrine\DBAL\LockMode;
 use App\Entity\Payment;
 use App\Entity\Subscription;
 use App\Enum\PaymentMethod;
-use App\Enum\PaymentStatus;
+use App\Event\SubscriptionMarkedUnpaidEvent;
 use App\Enum\PaymentType;
 use App\Enum\SubscriptionStatus;
+use App\Event\PaymentConfirmedEvent;
+use App\Event\PaymentFailedEvent;
 use App\Repository\PaymentRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -33,250 +35,166 @@ final class PaymentProcessor
     ) {
     }
 
-    /**
-     * Procesa una notificación entrante de Redsys (webhook/callback).
-     *
-     * Debe llamarse SOLO después de validar la firma. Idempotente.
-     *
-     * @param array $decoded Parámetros ya decodificados de Ds_MerchantParameters
-     * @return array{processed: bool, alreadyProcessed: bool, success: bool}
-     */
+    /** Solo para notificaciones cuya firma ya se ha verificado. */
     public function processNotification(array $decoded): array
     {
-        $redsysOrder  = $decoded['Ds_Order'] ?? '';
-        $responseCode = (string) ($decoded['Ds_Response'] ?? '9999');
-        $authCode     = (string) ($decoded['Ds_AuthorisationCode'] ?? '');
-        $token        = $decoded['Ds_Merchant_Identifier'] ?? null; // Token de tarjeta
-        $cardNumber   = $decoded['Ds_Card_Number'] ?? null;          // Número enmascarado
-        $cardExpiry   = $decoded['Ds_ExpiryDate'] ?? null;
-        $cofTxnId     = $decoded['Ds_Merchant_Cof_Txnid'] ?? null;   // ID serie MIT
-
-        if (empty($redsysOrder)) {
-            $this->logger->error('Redsys notification missing Ds_Order');
-            return ['processed' => false, 'alreadyProcessed' => false, 'success' => false];
-        }
-
-        $payment = $this->paymentRepository->findOneByRedsysOrder($redsysOrder);
-
-        if ($payment === null) {
-            $this->logger->error('Payment not found for Redsys order', ['order' => $redsysOrder]);
-            return ['processed' => false, 'alreadyProcessed' => false, 'success' => false];
-        }
-
-        // IDEMPOTENCIA: si ya está en estado terminal, devolver OK sin reprocesar
-        if ($payment->getStatus()->isTerminal()) {
-            $this->logger->info('Payment already processed (idempotent skip)', [
-                'order'  => $redsysOrder,
-                'status' => $payment->getStatus()->value,
-            ]);
-            return ['processed' => true, 'alreadyProcessed' => true, 'success' => $payment->isPaid()];
-        }
-
-        $payment->setRedsysResponse($decoded);
-        $success = $this->redsys->isSuccessResponse($responseCode);
-
-        if ($success) {
-            $payment->markAsPaid($authCode);
-
-            // Guardar token si Redsys lo devuelve (primer pago con tokenización)
-            $this->handleTokenFromNotification($payment, $token, $cardNumber, $cardExpiry, $cofTxnId);
-
-            // Acciones post-pago según tipo
-            $this->handlePostPaymentSuccess($payment);
-
-        } else {
-            $payment->markAsFailed("Redsys: {$responseCode}");
-            $this->handlePostPaymentFailure($payment);
-        }
-
-        $this->em->flush();
-
-        $this->logger->info('Redsys notification processed', [
-            'order'        => $redsysOrder,
-            'success'      => $success,
-            'responseCode' => $responseCode,
-            'type'         => $payment->getType()->value,
-        ]);
-
-        return ['processed' => true, 'alreadyProcessed' => false, 'success' => $success];
+        return $this->em->wrapInTransaction(function () use ($decoded): array {
+            $invalid = ['processed' => false, 'alreadyProcessed' => false, 'success' => false];
+            $order = $decoded['Ds_Order'] ?? null;
+            if (!is_string($order) || $order === '') {
+                return $invalid;
+            }
+            $payment = $this->paymentRepository->findOneByRedsysOrder($order);
+            if ($payment === null) {
+                return $invalid;
+            }
+            $this->em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
+            if (!$this->redsys->matchesOperation($decoded, $payment->getRedsysOrder(), $payment->getAmountCents(), $payment->getCurrency(), '0')) {
+                return $invalid;
+            }
+            if (!$payment->isPending()) {
+                return ['processed' => true, 'alreadyProcessed' => true, 'success' => $payment->isPaid()];
+            }
+            $code = (string) $decoded['Ds_Response'];
+            $success = $this->redsys->isSuccessResponse($code);
+            $payment->incrementAttempts();
+            $this->complete($payment, $success, $code, (string) ($decoded['Ds_AuthorisationCode'] ?? ''), $decoded, true);
+            return ['processed' => true, 'alreadyProcessed' => false, 'success' => $success];
+        });
     }
 
-    /**
-     * Ejecuta el cobro con token MIT directamente (síncrono).
-     * Usado para actividades con token y renovaciones de suscripción.
-     *
-     * @return array{success: bool, payment: Payment, requiresFallback: bool}
-     */
+    /** @return array{success:bool,payment:Payment,requiresFallback:bool,pending:bool} */
     public function chargeWithToken(Payment $payment): array
     {
         if ($payment->getMethod() !== PaymentMethod::RedsysToken) {
             throw new \LogicException('Payment method is not token');
         }
+        // Reservar el intento antes del envío. Una desconexión no autoriza volver a cobrar.
+        $params = $this->em->wrapInTransaction(function () use ($payment): ?array {
+            $this->em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
+            if (!$payment->isPending() || $payment->getAttempts() !== 0) {
+                return null;
+            }
+            $subscription = $this->findActiveSubscriptionWithToken($payment);
+            $payment->incrementAttempts();
+            if ($subscription === null || !$subscription->hasValidToken()
+                || $subscription->getUsuario()->getId() !== $payment->getUsuario()->getId()
+                || !in_array($subscription->getStatus(), [SubscriptionStatus::Active, SubscriptionStatus::Unpaid], true)) {
+                $this->complete($payment, false, 'no-token', '', [], false);
+                return null;
+            }
+            return [
+                'order' => $payment->getRedsysOrder(),
+                'amountCents' => $payment->getAmountCents(),
+                'currency' => $payment->getCurrency(),
+                'description' => $this->buildDescription($payment),
+                'cardToken' => $subscription->getCardToken(),
+                'cofTransactionId' => $payment->getCofTransactionId() ?? $subscription->getCofTransactionId() ?? '',
+                'clientIp' => $payment->getClientIp() ?? '127.0.0.1',
+            ];
+        });
 
-        // Obtener token desde la suscripción del usuario
-        $subscription = $this->findActiveSubscriptionWithToken($payment);
-        if ($subscription === null || !$subscription->hasValidToken()) {
-            return ['success' => false, 'payment' => $payment, 'requiresFallback' => true];
-        }
-
-        $payment->incrementAttempts();
-
-        $result = $this->redsys->chargeWithToken([
-            'order'            => $payment->getRedsysOrder(),
-            'amountCents'      => $payment->getAmountCents(),
-            'currency'         => $payment->getCurrency(),
-            'description'      => $this->buildDescription($payment),
-            'cardToken'        => $subscription->getCardToken(),
-            'cofTransactionId' => $payment->getCofTransactionId() ?? $subscription->getCofTransactionId() ?? '',
-            'clientIp'         => $payment->getClientIp() ?? '127.0.0.1',
-        ]);
-
-        if ($result['success']) {
-            $payment->markAsPaid($result['authCode'] ?? '');
-            $payment->setRedsysResponse($result['rawResponse']);
-            $this->handlePostPaymentSuccess($payment);
-            $this->em->flush();
-
-            return ['success' => true, 'payment' => $payment, 'requiresFallback' => false];
-        }
-
-        // Fallo del token: marcar como failed y señalizar para fallback si es actividad
-        $payment->markAsFailed($result['errorMessage'] ?? 'Token charge failed');
-        $payment->setRedsysResponse($result['rawResponse']);
-
-        $isFallbackable = $payment->getType() === PaymentType::ActivityPayment;
-
-        if (!$isFallbackable) {
-            // Para suscripciones, registrar intento fallido
-            $this->handlePostPaymentFailure($payment);
-        }
-
-        $this->em->flush();
-
-        $this->logger->warning('Token charge failed', [
-            'paymentId'        => $payment->getId(),
-            'order'            => $payment->getRedsysOrder(),
-            'requiresFallback' => $isFallbackable,
-            'error'            => $result['errorMessage'],
-        ]);
-
-        return ['success' => false, 'payment' => $payment, 'requiresFallback' => $isFallbackable];
-    }
-
-    // -------------------------------------------------------------------------
-    // Handlers post-pago
-    // -------------------------------------------------------------------------
-
-    private function handlePostPaymentSuccess(Payment $payment): void
-    {
-        match ($payment->getType()) {
-            PaymentType::SubscriptionInit => $this->activateSubscription($payment),
-            PaymentType::Subscription     => $this->renewSubscription($payment),
-            PaymentType::ActivityPayment  => $this->confirmInscripcion($payment),
-        };
-    }
-
-    private function handlePostPaymentFailure(Payment $payment): void
-    {
-        if ($payment->getType() === PaymentType::Subscription
-            || $payment->getType() === PaymentType::SubscriptionInit) {
-            $subscription = $payment->getSubscription();
-            if ($subscription !== null) {
-                $subscription->recordFailedAttempt();
+        if ($params !== null) {
+            $result = $this->redsys->chargeWithToken($params);
+            if ($result['responseCode'] !== null) {
+                $this->em->wrapInTransaction(function () use ($payment, $result, $params): void {
+                    $this->em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
+                    if ($payment->isPending() && $payment->getRedsysOrder() === $params['order']) {
+                        $this->complete($payment, $result['success'], $result['responseCode'], $result['authCode'] ?? '', $result['rawResponse'], false);
+                    }
+                });
             }
         }
+        return [
+            'success' => $payment->isPaid(),
+            'payment' => $payment,
+            'pending' => $payment->isPending(),
+            'requiresFallback' => $payment->isFailed() && $payment->getType() === PaymentType::ActivityPayment,
+        ];
     }
 
-    private function activateSubscription(Payment $payment): void
+    private function complete(Payment $payment, bool $success, string $code, string $authCode, array $data, bool $notification): void
     {
         $subscription = $payment->getSubscription();
-        if ($subscription === null) {
-            $this->logger->error('No subscription linked to SubscriptionInit payment', [
-                'paymentId' => $payment->getId(),
-            ]);
-            return;
-        }
-
-        // Siguiente cobro: mismo día del mes siguiente
-        $nextBilling = (new \DateTimeImmutable('today'))->modify('+1 month');
-        $subscription->activate($nextBilling);
-
-        $this->logger->info('Subscription activated', [
-            'subscriptionId' => $subscription->getId(),
-            'nextBilling'    => $nextBilling->format('Y-m-d'),
-        ]);
-    }
-
-    private function renewSubscription(Payment $payment): void
-    {
-        $subscription = $payment->getSubscription();
-        if ($subscription === null) {
-            return;
-        }
-
-        $nextBilling = (new \DateTimeImmutable('today'))->modify('+1 month');
-        $subscription->recordSuccessfulPayment($nextBilling);
-
-        $this->logger->info('Subscription renewed', [
-            'subscriptionId' => $subscription->getId(),
-            'nextBilling'    => $nextBilling->format('Y-m-d'),
-        ]);
-    }
-
-    private function confirmInscripcion(Payment $payment): void
-    {
         $inscripcion = $payment->getInscripcion();
-        if ($inscripcion === null) {
-            $this->logger->error('No inscripcion linked to activity payment', [
-                'paymentId' => $payment->getId(),
-            ]);
+        $target = $payment->getType() === PaymentType::ActivityPayment ? $inscripcion : $subscription;
+        if ($target === null) {
+            throw new \LogicException('Payment target missing');
+        }
+        $this->em->refresh($target, LockMode::PESSIMISTIC_WRITE);
+        if ($target->getUsuario()->getId() !== $payment->getUsuario()->getId()) {
+            throw new \LogicException('Payment owner mismatch');
+        }
+        $payment->setRedsysResponse(array_intersect_key($data, array_flip(['Ds_Order', 'Ds_Amount', 'Ds_Currency', 'Ds_TransactionType', 'Ds_Response'])));
+        if ($success) {
+            $payment->markAsPaid($authCode);
+            if ($inscripcion !== null) {
+                if ($inscripcion->importePendienteCents() !== $payment->getAmountCents() || $inscripcion->estaPagada()) {
+                    throw new \LogicException('Payment requires reconciliation with registration');
+                }
+                $inscripcion->confirmarPago($payment->getPaidAt());
+            } elseif ($subscription !== null) {
+                $next = (new \DateTimeImmutable('today'))->modify('+1 month');
+                if ($payment->getType() === PaymentType::SubscriptionInit && $subscription->getStatus() === SubscriptionStatus::PendingFirstPayment) {
+                    $this->saveCard($subscription, $payment, $data);
+                    $subscription->activate($next);
+                } elseif ($subscription->getStatus() === SubscriptionStatus::Unpaid) {
+                    $subscription->reactivate($next);
+                } elseif ($subscription->getStatus() === SubscriptionStatus::Active) {
+                    $subscription->recordSuccessfulPayment($next);
+                }
+            }
+            $this->dispatcher->dispatch(new PaymentConfirmedEvent($payment, $notification));
             return;
         }
 
-        // Confirmar todas las líneas de la inscripción
-        // La lógica exacta depende de tu modelo de Inscripcion
-        $inscripcion->confirmarPago($payment->getPaidAt());
-
-        $this->logger->info('Inscripcion confirmed after payment', [
-            'inscripcionId' => $inscripcion->getId(),
-            'paymentId'     => $payment->getId(),
-        ]);
+        $reason = 'Redsys: '.$code;
+        $payment->markAsFailed($reason);
+        if ($subscription !== null && $payment->getType() === PaymentType::Subscription
+            && $subscription->getStatus() === SubscriptionStatus::Active) {
+            $subscription->recordFailedAttempt();
+            if ($subscription->getStatus() === SubscriptionStatus::Unpaid) {
+                $subscription->scheduleRetry();
+                $this->dispatcher->dispatch(new SubscriptionMarkedUnpaidEvent($subscription, $subscription->getFailedAttempts()));
+            }
+        }
+        // Al reservar el reintento, incrementRetryCount() consume la fecha prevista.
+        if ($subscription !== null && $payment->getType() === PaymentType::Subscription
+            && $subscription->isUnpaid() && !$subscription->isDefinitivelyFailed()
+            && $subscription->getNextRetryDate() === null && $subscription->getRetryCount() > 0) {
+            if ($subscription->hasRetriesLeft()) {
+                $subscription->scheduleRetry();
+            } else {
+                $subscription->markDefinitivelyFailed();
+                $this->dispatcher->dispatch(new \App\Event\SubscriptionDefinitivelyFailedEvent($subscription));
+            }
+        }
+        $this->dispatcher->dispatch(new PaymentFailedEvent($payment, $reason, $notification));
     }
 
-    // -------------------------------------------------------------------------
-    // Token handling
-    // -------------------------------------------------------------------------
-
-    private function handleTokenFromNotification(
-        Payment $payment,
-        ?string $token,
-        ?string $cardNumber,
-        ?string $cardExpiry,
-        ?string $cofTxnId,
-    ): void {
-        if ($token === null) {
-            return; // Este pago no llevaba tokenización
+    private function saveCard(Subscription $subscription, Payment $payment, array $data): void
+    {
+        $token = $data['Ds_Merchant_Identifier'] ?? null;
+        if (!is_string($token) || $token === '') {
+            return;
         }
-
-        $payment->setRedsysToken($token);
-        $payment->setCardMaskDisplay($cardNumber);
-        $payment->setCardExpiry($cardExpiry);
-        $payment->setCofTransactionId($cofTxnId);
-
-        // Propagar el token a la suscripción asociada
-        $subscription = $payment->getSubscription();
-        if ($subscription !== null) {
-            $subscription->setCardToken($token);
-            $subscription->setCardMaskDisplay($cardNumber);
-            $subscription->setCardExpiry($cardExpiry);
-            if ($cofTxnId !== null) {
-                $subscription->setCofTransactionId($cofTxnId);
-            }
-
-            $this->logger->info('Card token saved to subscription', [
-                'subscriptionId' => $subscription->getId(),
-                'cardMask'       => $cardNumber,
-            ]);
+        $subscription->setCardToken($token);
+        $digits = preg_replace('/\D/', '', (string) ($data['Ds_Card_Number'] ?? ''));
+        if (strlen($digits) >= 4) {
+            $mask = '****'.substr($digits, -4);
+            $subscription->setCardMaskDisplay($mask);
+            $payment->setCardMaskDisplay($mask);
+        }
+        $expiry = $data['Ds_ExpiryDate'] ?? null;
+        if (is_string($expiry) && preg_match('/^\d{2}(0[1-9]|1[0-2])$/D', $expiry)) {
+            $expiry = substr($expiry, 2).substr($expiry, 0, 2);
+            $subscription->setCardExpiry($expiry);
+            $payment->setCardExpiry($expiry);
+        }
+        $cof = $data['Ds_Merchant_Cof_Txnid'] ?? $data['Ds_Merchant_Cof_TxnId'] ?? null;
+        if (is_string($cof) && $cof !== '') {
+            $subscription->setCofTransactionId($cof);
+            $payment->setCofTransactionId($cof);
         }
     }
 
@@ -284,7 +202,7 @@ final class PaymentProcessor
     {
         // Primero intenta desde la suscripción directamente enlazada
         $subscription = $payment->getSubscription();
-        if ($subscription !== null && $subscription->hasValidToken()) {
+        if ($subscription !== null) {
             return $subscription;
         }
 

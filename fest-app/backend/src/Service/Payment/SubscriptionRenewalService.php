@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
 final class SubscriptionRenewalService
 {
     public function __construct(
-        private readonly RedsysService $redsys,
+        private readonly \App\Repository\PaymentRepository $payments,
         private readonly PaymentFactory $paymentFactory,
         private readonly PaymentProcessor $processor,
         private readonly SubscriptionRepository $subscriptionRepository,
@@ -57,71 +57,31 @@ final class SubscriptionRenewalService
      */
     public function renewOne(Subscription $subscription): string
     {
-        $subscriptionId = (string) $subscription->getId();
-
-        if (!$subscription->isActive()) {
-            $this->logger->debug('Skipping renewal: subscription not active', [
-                'subscriptionId' => $subscriptionId,
-                'status'         => $subscription->getStatus()->value,
-            ]);
-            return 'skipped';
-        }
-
-        if (!$subscription->hasValidToken()) {
-            // Sin token: no podemos cobrar automáticamente.
-            // Marcar como impagada para que el admin/usuario actúe.
-            $subscription->recordFailedAttempt();
-            $this->em->flush();
-
-            $this->logger->warning('Cannot renew: no valid token', [
-                'subscriptionId' => $subscriptionId,
-            ]);
-
-            return 'failed';
-        }
-
-        $this->em->beginTransaction();
-
-        try {
-            $payment = $this->paymentFactory->createSubscriptionRenewalPayment($subscription);
-            $this->em->flush(); // Persistir payment antes de cobrar (para tener ID en caso de error)
-
-            $result = $this->processor->chargeWithToken($payment);
-
-            if ($result['success']) {
-                $this->em->commit();
-
-                $this->logger->info('Subscription renewal succeeded', [
-                    'subscriptionId' => $subscriptionId,
-                    'paymentId'      => $payment->getId(),
-                    'nextBilling'    => $subscription->getNextBillingDate()?->format('Y-m-d'),
-                ]);
-
-                return 'succeeded';
+        $payment = $this->em->wrapInTransaction(function () use ($subscription) {
+            $this->em->refresh($subscription, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+            if (!$subscription->isBillingDue() || $this->payments->hasPendingForSubscription($subscription)) {
+                return null;
+            }
+            if (!$subscription->hasValidToken()) {
+                $subscription->recordFailedAttempt();
+                if ($subscription->isUnpaid()) {
+                    $subscription->scheduleRetry();
+                }
+                return false;
             }
 
-            // Fallo: la suscripción ya registró el intento fallido en chargeWithToken
-            $this->em->commit();
+            return $this->paymentFactory->createSubscriptionRenewalPayment($subscription);
+        });
 
-            $this->logger->warning('Subscription renewal failed', [
-                'subscriptionId' => $subscriptionId,
-                'paymentId'      => $payment->getId(),
-                'attempts'       => $subscription->getFailedAttempts(),
-                'status'         => $subscription->getStatus()->value,
-            ]);
-
-            return 'failed';
-
-        } catch (\Throwable $e) {
-            $this->em->rollback();
-
-            $this->logger->error('Exception during subscription renewal', [
-                'subscriptionId' => $subscriptionId,
-                'error'          => $e->getMessage(),
-                'trace'          => $e->getTraceAsString(),
-            ]);
-
+        if ($payment === null) {
+            return 'skipped';
+        }
+        if ($payment === false) {
             return 'failed';
         }
+
+        // La orden debe quedar persistida incluso si la pasarela agota el tiempo.
+        $result = $this->processor->chargeWithToken($payment);
+        return $result['success'] ? 'succeeded' : ($result['pending'] ? 'skipped' : 'failed');
     }
 }

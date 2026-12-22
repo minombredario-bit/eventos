@@ -12,8 +12,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\FlockStore;
 
 /**
  * Comando para cobrar las cuotas mensuales de socios.
@@ -35,6 +33,7 @@ use Symfony\Component\Lock\Store\FlockStore;
 final class ChargeSubscriptionsCommand extends Command
 {
     public function __construct(
+        private readonly \App\Repository\SubscriptionRepository $subscriptions,
         private readonly SubscriptionRenewalService $renewalService,
         private readonly LoggerInterface $logger,
     ) {
@@ -55,52 +54,54 @@ final class ChargeSubscriptionsCommand extends Command
         $dryRun = $input->getOption('dry-run');
         $singleId = $input->getOption('subscription-id');
 
-        // Lock para evitar ejecuciones paralelas
-        $store   = new FlockStore(sys_get_temp_dir());
-        $factory = new LockFactory($store);
-        $lock    = $factory->createLock('billing-charge-subscriptions', ttl: 3600);
-
-        if (!$lock->acquire()) {
+        $lock = fopen(sys_get_temp_dir().'/'.strtr(self::class, '\\', '-').'.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             $io->warning('El comando ya se está ejecutando. Saliendo.');
             return Command::SUCCESS;
         }
 
         try {
+            if ($singleId !== null) {
+                if (!\Symfony\Component\Uid\Uuid::isValid($singleId) || !($sub = $this->subscriptions->find($singleId))) {
+                    $io->error('Suscripción no encontrada.');
+                    return Command::FAILURE;
+                }
+                if ($dryRun) {
+                    $io->note($sub->isBillingDue() ? 'DRY-RUN: cuota vencida' : 'DRY-RUN: cuota no vencida');
+                    return Command::SUCCESS;
+                }
+                $result = $this->renewalService->renewOne($sub);
+                $io->writeln($result);
+                return $result === 'failed' ? Command::FAILURE : Command::SUCCESS;
+            }
+
             if ($dryRun) {
-                $io->note('Modo DRY-RUN: no se cobrarán suscripciones');
+                $due = $this->subscriptions->findDueForBilling(new \DateTimeImmutable('today'));
+                $io->note(sprintf('DRY-RUN: %d cuotas vencidas. No se realizan cobros.', count($due)));
+                return Command::SUCCESS;
             }
 
             $io->title('Cobro de cuotas mensuales');
             $startTime = microtime(true);
+            $stats = $this->renewalService->processDueRenewals();
 
-            if ($singleId !== null) {
-                $io->section("Procesando suscripción individual: {$singleId}");
-                // TODO: cargar y procesar solo esa suscripción
-                // $sub = $this->subscriptionRepository->find($singleId);
-                // $result = $this->renewalService->renewOne($sub);
-                // $io->success("Resultado: {$result}");
-            } else {
-                $stats = $this->renewalService->processDueRenewals();
+            $io->definitionList(
+                ['Procesadas'  => $stats['processed']],
+                ['Exitosas'    => $stats['succeeded']],
+                ['Fallidas'    => $stats['failed']],
+                ['Omitidas'    => $stats['skipped']],
+            );
 
-                $io->definitionList(
-                    ['Procesadas'  => $stats['processed']],
-                    ['Exitosas'    => $stats['succeeded']],
-                    ['Fallidas'    => $stats['failed']],
-                    ['Omitidas'    => $stats['skipped']],
-                );
+            $elapsed = round(microtime(true) - $startTime, 2);
+            $io->success("Proceso completado en {$elapsed}s");
 
-                $elapsed = round(microtime(true) - $startTime, 2);
-                $io->success("Proceso completado en {$elapsed}s");
+            $this->logger->info('Billing command completed', array_merge($stats, ['elapsed' => $elapsed]));
 
-                $this->logger->info('Billing command completed', array_merge($stats, ['elapsed' => $elapsed]));
-
-                if ($stats['failed'] > 0) {
-                    $io->warning("{$stats['failed']} suscripciones fallidas — revisa los logs");
-                }
+            if ($stats['failed'] > 0) {
+                $io->warning("{$stats['failed']} suscripciones fallidas — revisa los logs");
             }
-
         } finally {
-            $lock->release();
+            fclose($lock);
         }
 
         return Command::SUCCESS;

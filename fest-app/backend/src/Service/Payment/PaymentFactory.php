@@ -93,8 +93,9 @@ final class PaymentFactory
         Inscripcion $inscripcion,
         int $amountCents,
         string $clientIp,
+        bool $forceRedirect = false,
     ): array {
-        $subscription = $this->findActiveSubscriptionWithToken($usuario);
+        $subscription = $forceRedirect ? null : $this->findActiveSubscriptionWithToken($usuario);
         $useToken     = $subscription !== null && $subscription->hasValidToken();
 
         $method  = $useToken ? PaymentMethod::RedsysToken : PaymentMethod::RedsysRedirect;
