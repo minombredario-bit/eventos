@@ -24,7 +24,7 @@ use App\Enum\CompatibilidadPersonaActividadEnum;
 use App\Enum\TipoActividadEnum;
 use App\Enum\TipoPersonaEnum;
 use App\Enum\EstadoInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Enum\EstadoLineaInscripcionEnum;
 use App\Enum\MetodoPagoEnum;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
@@ -584,7 +584,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
 
         $inscripcion1->setImporteTotal(40.00);
         $inscripcion1->setImportePagado(40.00);
-        $inscripcion1->setEstadoPago(EstadoPagoEnum::PAGADO);
+        $inscripcion1->setEstadoPago(PaymentStatus::Paid);
         $manager->persist($inscripcion1);
 
         $inscripcion2 = new Inscripcion();
@@ -617,7 +617,7 @@ class AppFixtures extends Fixture implements DependentFixtureInterface
 
         $inscripcion2->setImporteTotal(17.00);
         $inscripcion2->setImportePagado(17.00);
-        $inscripcion2->setEstadoPago(EstadoPagoEnum::PAGADO);
+        $inscripcion2->setEstadoPago(PaymentStatus::Paid);
         $manager->persist($inscripcion2);
 
 

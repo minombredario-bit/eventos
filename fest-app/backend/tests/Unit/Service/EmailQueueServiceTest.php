@@ -9,7 +9,7 @@ use App\Entity\InscripcionLinea;
 use App\Entity\Usuario;
 use App\Enum\EstadoLineaInscripcionEnum;
 use App\Enum\EstadoInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Repository\ColaCorreoRepository;
 use App\Service\EmailQueueService;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -96,7 +96,7 @@ class EmailQueueServiceTest extends TestCase
         $inscripcion->method('getUsuario')->willReturn($usuario);
         $inscripcion->method('getEvento')->willReturn($evento);
         $inscripcion->method('getEstadoInscripcion')->willReturn(EstadoInscripcionEnum::CONFIRMADA);
-        $inscripcion->method('getEstadoPago')->willReturn(EstadoPagoEnum::PENDIENTE);
+        $inscripcion->method('getEstadoPago')->willReturn(PaymentStatus::Pending);
         $inscripcion->method('getCodigo')->willReturn('ABC-2026-123456');
         $inscripcion->method('getImporteTotal')->willReturn(15.5);
         $inscripcion->method('getImportePagado')->willReturn(0.0);
@@ -157,7 +157,7 @@ class EmailQueueServiceTest extends TestCase
         $inscripcion->method('getUsuario')->willReturn($usuario);
         $inscripcion->method('getEvento')->willReturn($evento);
         $inscripcion->method('getEstadoInscripcion')->willReturn(EstadoInscripcionEnum::PENDIENTE);
-        $inscripcion->method('getEstadoPago')->willReturn(EstadoPagoEnum::PENDIENTE);
+        $inscripcion->method('getEstadoPago')->willReturn(PaymentStatus::Pending);
         $inscripcion->method('getCodigo')->willReturn('XYZ-2026-654321');
         $inscripcion->method('getImporteTotal')->willReturn(12.0);
         $inscripcion->method('getImportePagado')->willReturn(0.0);

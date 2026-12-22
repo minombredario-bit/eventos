@@ -11,7 +11,7 @@ use App\Entity\ActividadEvento;
 use App\Entity\SeleccionParticipanteEvento;
 use App\Entity\Usuario;
 use App\Enum\EstadoLineaInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Enum\TipoPersonaEnum;
 use App\Repository\EventoRepository;
 use App\Repository\InscripcionRepository;
@@ -75,7 +75,7 @@ class SeleccionParticipantesEventoProviderTest extends TestCase
         $inscripcion->method('getEstadoInscripcion')->willReturn(\App\Enum\EstadoInscripcionEnum::CONFIRMADA);
         $inscripcion->method('getId')->willReturn('insc-1');
         $inscripcion->method('getCodigo')->willReturn('INS-001');
-        $inscripcion->method('getEstadoPago')->willReturn(EstadoPagoEnum::PARCIAL);
+        $inscripcion->method('getEstadoPago')->willReturn(PaymentStatus::Partial);
         $inscripcion->method('getImportePagado')->willReturn(7.75);
         $inscripcion->method('getLineas')->willReturn(new ArrayCollection([$lineaActiva, $lineaCancelada]));
 

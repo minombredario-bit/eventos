@@ -11,7 +11,7 @@ use App\Entity\SeleccionParticipanteEvento;
 use App\Entity\Usuario;
 use App\Enum\EstadoInscripcionEnum;
 use App\Enum\EstadoLineaInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Repository\EventoRepository;
 use App\Repository\InscripcionRepository;
 use App\Repository\InvitadoRepository;
@@ -64,7 +64,7 @@ class EventoControllerTest extends TestCase
             'getId' => 'insc-1',
             'getCodigo' => 'ENT-2026-AAAAAA',
             'getEstadoInscripcion' => EstadoInscripcionEnum::PENDIENTE,
-            'getEstadoPago' => EstadoPagoEnum::PENDIENTE,
+            'getEstadoPago' => PaymentStatus::Pending,
             'getImporteTotal' => 12.5,
             'getImportePagado' => 0.0,
             'getLineas' => new ArrayCollection([$linea]),
@@ -126,7 +126,7 @@ class EventoControllerTest extends TestCase
             'getId' => 'insc-1',
             'getCodigo' => 'ENT-2026-DDDDDD',
             'getEstadoInscripcion' => EstadoInscripcionEnum::PENDIENTE,
-            'getEstadoPago' => EstadoPagoEnum::PENDIENTE,
+            'getEstadoPago' => PaymentStatus::Pending,
             'getImporteTotal' => 0.0,
             'getImportePagado' => 0.0,
             'getLineas' => new ArrayCollection([]),

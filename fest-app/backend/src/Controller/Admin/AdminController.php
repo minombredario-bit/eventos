@@ -11,7 +11,7 @@ use App\Repository\EntidadRepository;
 use App\Enum\CensadoViaEnum;
 use App\Enum\EstadoInscripcionEnum;
 use App\Enum\EstadoLineaInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Enum\EstadoValidacionEnum;
 use App\Enum\MetodoPagoEnum;
 use App\Enum\TipoRelacionEconomicaEnum;
@@ -651,7 +651,7 @@ class AdminController extends AbstractController
 
         $inscripcion->actualizarEstadoPago();
         // Si el pago cubre el total → confirmar la inscripción
-        if ($inscripcion->getEstadoPago() === EstadoPagoEnum::PAGADO) {
+        if ($inscripcion->getEstadoPago() === PaymentStatus::Paid) {
             $inscripcion->setEstadoInscripcion(EstadoInscripcionEnum::CONFIRMADA);
         }
 

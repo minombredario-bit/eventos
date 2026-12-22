@@ -11,7 +11,7 @@ use App\Entity\InscripcionLinea;
 use App\Entity\Usuario;
 use App\Enum\EstadoInscripcionEnum;
 use App\Enum\EstadoLineaInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\State\InscripcionCollectionProvider;
 use PHPUnit\Framework\TestCase;
 final class InscripcionCollectionProviderTest extends TestCase
@@ -42,7 +42,7 @@ final class InscripcionCollectionProviderTest extends TestCase
             codigo: 'INS-001',
             evento: $evento,
             estadoInscripcion: EstadoInscripcionEnum::PENDIENTE,
-            estadoPago: EstadoPagoEnum::PENDIENTE,
+            estadoPago: PaymentStatus::Pending,
             importeTotal: 10.50,
             importePagado: 0.00,
             lineas: [$linea1],
@@ -53,7 +53,7 @@ final class InscripcionCollectionProviderTest extends TestCase
             codigo: 'INS-002',
             evento: $evento,
             estadoInscripcion: EstadoInscripcionEnum::CONFIRMADA,
-            estadoPago: EstadoPagoEnum::PARCIAL,
+            estadoPago: PaymentStatus::Partial,
             importeTotal: 7.25,
             importePagado: 3.00,
             lineas: [$linea2],
@@ -119,8 +119,8 @@ final class InscripcionCollectionProviderTest extends TestCase
         ]);
 
         $innerProvider = new class([
-            $this->createInscripcion('i-a', 'A', $eventoA, EstadoInscripcionEnum::PENDIENTE, EstadoPagoEnum::PENDIENTE, 5.0, 0.0, [$this->createLinea('l-a', $usuario, 5.0, 'A')]),
-            $this->createInscripcion('i-b', 'B', $eventoB, EstadoInscripcionEnum::PENDIENTE, EstadoPagoEnum::PENDIENTE, 6.0, 0.0, [$this->createLinea('l-b', $usuario, 6.0, 'B')]),
+            $this->createInscripcion('i-a', 'A', $eventoA, EstadoInscripcionEnum::PENDIENTE, PaymentStatus::Pending, 5.0, 0.0, [$this->createLinea('l-a', $usuario, 5.0, 'A')]),
+            $this->createInscripcion('i-b', 'B', $eventoB, EstadoInscripcionEnum::PENDIENTE, PaymentStatus::Pending, 6.0, 0.0, [$this->createLinea('l-b', $usuario, 6.0, 'B')]),
         ]) implements ProviderInterface {
             public function __construct(private readonly array $items)
             {
@@ -154,7 +154,7 @@ final class InscripcionCollectionProviderTest extends TestCase
         string $codigo,
         Evento $evento,
         EstadoInscripcionEnum $estadoInscripcion,
-        EstadoPagoEnum $estadoPago,
+        PaymentStatus $estadoPago,
         float $importeTotal,
         float $importePagado,
         array $lineas,

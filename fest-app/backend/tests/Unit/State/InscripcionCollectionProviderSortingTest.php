@@ -10,7 +10,7 @@ use App\Entity\InscripcionLinea;
 use App\Entity\Usuario;
 use App\Enum\EstadoInscripcionEnum;
 use App\Enum\EstadoLineaInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\State\InscripcionCollectionProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -82,7 +82,7 @@ final class InscripcionCollectionProviderSortingTest extends TestCase
         $inscripcion->setCodigo($codigo);
         $inscripcion->setEvento($evento);
         $inscripcion->setEstadoInscripcion(EstadoInscripcionEnum::PENDIENTE);
-        $inscripcion->setEstadoPago(EstadoPagoEnum::PENDIENTE);
+        $inscripcion->setEstadoPago(PaymentStatus::Pending);
         $inscripcion->setImporteTotal(5.0);
         $inscripcion->setImportePagado(0.0);
         $inscripcion->addLinea($this->createLinea('linea-' . $id, $usuario));

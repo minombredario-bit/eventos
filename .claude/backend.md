@@ -132,7 +132,7 @@ Enums a crear:
 - `TipoActividadEnum` (ADULTO, INFANTIL, ESPECIAL, LIBRE)
 - `EstadoEventoEnum` (BORRADOR, PUBLICADO, CERRADO, FINALIZADO, CANCELADO)
 - `EstadoInscripcionEnum` (PENDIENTE, CONFIRMADA, CANCELADA, LISTA_ESPERA)
-- `EstadoPagoEnum` (NO_REQUIERE_PAGO, PENDIENTE, PARCIAL, PAGADO, DEVUELTO, CANCELADO)
+- `PaymentStatus` (NoPaymentRequired, Pending, Partial, Paid, Failed, Refunded, Cancelled)
 - `MetodoPagoEnum` (EFECTIVO, TRANSFERENCIA, BIZUM, TPV, ONLINE, MANUAL)
 - `EstadoLineaInscripcionEnum` (PENDIENTE, CONFIRMADA, CANCELADA)
 - `CensadoViaEnum` (EXCEL, MANUAL, INVITACION)
@@ -460,7 +460,7 @@ Los tests de servicio son unitarios (sin base de datos). Los tests de API usan `
 # Generar migración tras cambiar entidades
 php bin/console doctrine:migrations:diff
 
-# Aplicar migraciones
+# Aplicar únicamente sobre una base desechable identificada expresamente
 php bin/console doctrine:migrations:migrate
 
 # Estado actual

@@ -13,7 +13,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use App\Enum\EstadoInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Enum\MetodoPagoEnum;
 use App\Dto\InscripcionCollectionOutput;
 use App\State\InscripcionCollectionProvider;
@@ -95,9 +95,9 @@ class Inscripcion
     #[Groups(['inscripcion:read', 'inscripcion:write', 'inscripcion:collection'])]
     private EstadoInscripcionEnum $estadoInscripcion;
 
-    #[ORM\Column(type: Types::STRING, length: 50, enumType: EstadoPagoEnum::class)]
+    #[ORM\Column(type: Types::STRING, length: 50, enumType: PaymentStatus::class)]
     #[Groups(['inscripcion:read', 'inscripcion:write', 'inscripcion:collection'])]
-    private EstadoPagoEnum $estadoPago;
+    private PaymentStatus $estadoPago;
 
     #[ORM\Column(type: Types::DECIMAL, precision: 8, scale: 2)]
     private string $importeTotal = '0.00';
@@ -151,7 +151,7 @@ class Inscripcion
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
         $this->estadoInscripcion = EstadoInscripcionEnum::PENDIENTE;
-        $this->estadoPago = EstadoPagoEnum::PENDIENTE;
+        $this->estadoPago = PaymentStatus::Pending;
     }
 
     #[ORM\PreUpdate]
@@ -220,12 +220,12 @@ class Inscripcion
         return $this;
     }
 
-    public function getEstadoPago(): EstadoPagoEnum
+    public function getEstadoPago(): PaymentStatus
     {
         return $this->estadoPago;
     }
 
-    public function setEstadoPago(EstadoPagoEnum $estadoPago): static
+    public function setEstadoPago(PaymentStatus $estadoPago): static
     {
         $this->estadoPago = $estadoPago;
         return $this;
@@ -380,15 +380,63 @@ class Inscripcion
     public function actualizarEstadoPago(): void
     {
         $total = $this->calcularImporteTotal();
+        $pagado = (float) $this->importePagado;
 
-        if ($total === 0.0) {
-            $this->estadoPago = EstadoPagoEnum::NO_REQUIERE_PAGO;
-        } elseif ($this->importePagado >= $total) {
-            $this->estadoPago = EstadoPagoEnum::PAGADO;
-        } elseif ($this->importePagado > 0) {
-            $this->estadoPago = EstadoPagoEnum::PARCIAL;
+        if ($total <= 0.0) {
+            $this->estadoPago = PaymentStatus::NoPaymentRequired;
+        } elseif ($pagado >= $total) {
+            $this->estadoPago = PaymentStatus::Paid;
+        } elseif ($pagado > 0.0) {
+            $this->estadoPago = PaymentStatus::Partial;
         } else {
-            $this->estadoPago = EstadoPagoEnum::PENDIENTE;
+            $this->estadoPago = PaymentStatus::Pending;
+        }
+    }
+
+    public function estaPagada(): bool
+    {
+        return $this->estadoPago->isCompleted();
+    }
+
+    public function getTotalCents(): int
+    {
+        return (int) round($this->calcularImporteTotal() * 100);
+    }
+
+    public function importePendienteCents(): int
+    {
+        return max(0, $this->getTotalCents() - (int) round($this->getImportePagado() * 100));
+    }
+
+    public function registrarReembolso(int $amountCents): void
+    {
+        $paid = (int) round($this->getImportePagado() * 100);
+        if ($amountCents <= 0 || $amountCents > $paid) {
+            throw new \LogicException('Importe de devolución no válido');
+        }
+        $this->setImportePagado(($paid - $amountCents) / 100);
+        $this->estadoPago = $paid === $amountCents ? PaymentStatus::Refunded : PaymentStatus::Partial;
+        if ($paid === $amountCents) {
+            foreach ($this->lineas as $linea) {
+                $linea->setPagada(false);
+            }
+        }
+    }
+
+    public function confirmarPago(?\DateTimeImmutable $fechaPago = null): void
+    {
+        $total = $this->calcularImporteTotal();
+
+        $this->importeTotal = number_format($total, 2, '.', '');
+        $this->importePagado = number_format($total, 2, '.', '');
+        $this->estadoPago = $total <= 0.0 ? PaymentStatus::NoPaymentRequired : PaymentStatus::Paid;
+        $this->fechaPago = $fechaPago ?? new \DateTimeImmutable();
+
+        foreach ($this->lineas as $linea) {
+            if ($linea->getEstadoLinea() !== EstadoLineaInscripcionEnum::CANCELADA
+                && $linea->getUsuario()?->getFechaBajaCenso() === null) {
+                $linea->setPagada(true);
+            }
         }
     }
 }

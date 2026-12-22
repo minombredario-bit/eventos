@@ -14,7 +14,7 @@ use App\Entity\Usuario;
 use App\Enum\EstadoValidacionEnum;
 use App\Enum\EstadoEventoEnum;
 use App\Enum\EstadoInscripcionEnum;
-use App\Enum\EstadoPagoEnum;
+use App\Enum\PaymentStatus;
 use App\Enum\EstadoLineaInscripcionEnum;
 use App\Enum\FranjaComidaEnum;
 use App\Enum\CompatibilidadPersonaActividadEnum;
@@ -312,7 +312,7 @@ class PopulateUsuariosCommand extends Command
 
             $inscripcionPagada->setImporteTotal(24.0);
             $inscripcionPagada->setImportePagado(24.0);
-            $inscripcionPagada->setEstadoPago(EstadoPagoEnum::PAGADO);
+            $inscripcionPagada->setEstadoPago(PaymentStatus::Paid);
             $this->em->persist($inscripcionPagada);
         }
 
@@ -329,7 +329,7 @@ class PopulateUsuariosCommand extends Command
                 ->setEvento($eventoSinInvitados)
                 ->setUsuario($usuario)
                 ->setEstadoInscripcion(EstadoInscripcionEnum::CONFIRMADA)
-                ->setEstadoPago(EstadoPagoEnum::PENDIENTE);
+                ->setEstadoPago(PaymentStatus::Pending);
 
             $lineaPendiente = (new InscripcionLinea())
                 ->setInscripcion($inscripcionPendiente)
