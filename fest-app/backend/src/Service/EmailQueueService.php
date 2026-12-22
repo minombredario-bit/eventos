@@ -257,7 +257,7 @@ class EmailQueueService
             } catch (\Throwable $e) {
                 $item->incrementarIntentos();
                 $item->setEstado(ColaCorreo::ESTADO_ERROR);
-                $item->setUltimoError(substr($e->getMessage(), 0, 2000));
+                $item->setUltimoError('Error al procesar el correo: '.$e::class);
             }
         }
 

@@ -1,0 +1,8 @@
+{% extends 'email/base.html.twig' %}
+
+{% block email_title %}{{ titulo }}{% endblock %}
+{% block email_heading %}{{ titulo }}{% endblock %}
+{% block content %}
+    <p>Referencia de la operación: {{ referencia }}</p>
+    <p>Puedes consultar los detalles en tu cuenta de FestApp.</p>
+{% endblock %}
