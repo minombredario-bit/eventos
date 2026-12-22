@@ -7,7 +7,8 @@
 // ─── Host + tokens locales ────────────────────────────────────────────────────
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
 
   --color-primary-100: color-mix(in srgb, var(--brand-primary) 12%, transparent);
@@ -18,7 +19,7 @@
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 .screen.admin-usuario-screen {
-  min-height: 100dvh;
+  flex: 1;
   background:
     radial-gradient(circle at top left, var(--color-primary-100, rgba(234,88,12,.12)), transparent 42%),
     linear-gradient(180deg, var(--page-bg, #fdf3e7) 0%, var(--surface-soft, #fff8ef) 45%, var(--page-bg, #fdf3e7) 100%);

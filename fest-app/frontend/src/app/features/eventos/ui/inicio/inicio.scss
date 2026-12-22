@@ -187,7 +187,21 @@ app-event-card { display: block; }
 
   // calendar y upcoming van uno al lado del otro (columna 1 y 2)
   .calendar  { grid-column: 1; }
-  .upcoming  { grid-column: 2; }
+  .upcoming {
+    grid-column: 2;
+    margin-bottom: var(--inicio-install-clearance, 0px);
+  }
+}
+
+@media (min-width: 900px) and (max-height: 840px) {
+  .content {
+    padding-block: 0.5rem;
+    row-gap: 0.5rem;
+  }
+
+  .panel { padding-block: 0.5rem; }
+  .intro h2, .intro .supporting-copy { margin-top: 0.25rem; }
+  .calendar .calendar-header { margin-bottom: 0.5rem; }
 }
 
 @media (max-width: 600px) {

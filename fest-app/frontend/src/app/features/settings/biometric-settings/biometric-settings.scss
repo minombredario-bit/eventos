@@ -1,6 +1,11 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
 
 .settings-page {
-  min-height: 100dvh;
+  flex: 1;
   padding: 1.5rem 1rem max(1.5rem, env(safe-area-inset-bottom, 0px));
   background:
     radial-gradient(ellipse 120% 50% at 50% -10%,
