@@ -1,0 +1,15 @@
+<div class="payment-alert payment-alert--{{ type() }}" role="alert">
+  <span class="payment-alert__icon">{{ icon() }}</span>
+  <div class="payment-alert__body">
+    <strong class="payment-alert__title">{{ title() }}</strong>
+    @if (message()) {
+      <p class="payment-alert__message">{{ message() }}</p>
+    }
+    @if (showAction()) {
+      <button class="btn btn-sm btn-ghost" (click)="action.emit()">{{ actionLabel() }}</button>
+    }
+  </div>
+  @if (dismissible()) {
+    <button class="payment-alert__close" (click)="dismiss.emit()" aria-label="Cerrar">✕</button>
+  }
+</div>

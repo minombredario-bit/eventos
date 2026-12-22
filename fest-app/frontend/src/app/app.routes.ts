@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, fullAdminGuard } from './core/auth/auth-guard';
+import { contableGuard } from './core/auth/contable-guard';
 
 export const routes: Routes = [
   {
@@ -70,6 +71,31 @@ export const routes: Routes = [
           import('./features/settings/biometric-settings/biometric-settings').then((m) => m.BiometricSettings),
       },
       {
+        path: 'mi-cuota',
+        loadComponent: () =>
+          import('./features/pagos/ui/usuario/mi-cuota/mi-cuota').then((m) => m.MiCuota),
+      },
+      {
+        path: 'mis-pagos',
+        loadComponent: () =>
+          import('./features/pagos/ui/usuario/mis-pagos/mis-pagos').then((m) => m.MisPagos),
+      },
+      {
+        path: 'pago-resultado',
+        loadComponent: () =>
+          import('./features/pagos/ui/usuario/payment-result/payment-result').then((m) => m.PaymentResult),
+      },
+      {
+        path: 'checkout-cuota',
+        loadComponent: () =>
+          import('./features/pagos/ui/usuario/checkout-cuota/checkout-cuota').then((m) => m.CheckoutCuota),
+      },
+      {
+        path: 'inscripcion/:inscripcionId/pago',
+        loadComponent: () =>
+          import('./features/pagos/ui/usuario/checkout-actividad/checkout-actividad').then((m) => m.CheckoutActividad),
+      },
+      {
         path: ':id/detalle',
         loadComponent: () =>
           import('./features/eventos/ui/detalle/detalle').then((m) => m.Detalle),
@@ -118,17 +144,50 @@ export const routes: Routes = [
           import('./features/admin/ui/dashboard/dashboard').then((m) => m.AdminDashboard),
       },
       {
+        path: 'pagos',
+        canActivate: [contableGuard],
+        loadComponent: () =>
+          import('./features/pagos/ui/contable/listado-pagos/listado-pagos').then((m) => m.ListadoPagos),
+      },
+      {
+        path: 'pagos/resumen',
+        pathMatch: 'full',
+        redirectTo: 'resumen-economico',
+      },
+      {
+        path: 'pagos/impagadas',
+        canActivate: [contableGuard],
+        loadComponent: () =>
+          import('./features/pagos/ui/contable/suscripciones-impagadas/suscripciones-impagadas')
+            .then((m) => m.SuscripcionesImpagadas),
+      },
+      {
+        path: 'pagos/:id',
+        canActivate: [contableGuard],
+        loadComponent: () =>
+          import('./features/pagos/ui/contable/detalle-pago/detalle-pago').then((m) => m.DetallePago),
+      },
+      {
+        path: 'resumen-economico',
+        canActivate: [contableGuard],
+        loadComponent: () =>
+          import('./features/pagos/ui/contable/resumen-economico/resumen-economico').then((m) => m.ResumenEconomico),
+      },
+      {
         path: 'eventos',
+        canActivate: [fullAdminGuard],
         loadComponent: () =>
           import('./features/admin/ui/eventos/eventos').then((m) => m.AdminEventos),
       },
       {
         path: 'eventos/crear',
+        canActivate: [fullAdminGuard],
         loadComponent: () =>
           import('./features/admin/ui/evento-form/evento-form').then((m) => m.AdminEventoForm),
       },
       {
         path: 'eventos/:id',
+        canActivate: [fullAdminGuard],
         loadComponent: () =>
           import('./features/admin/ui/evento-form/evento-form').then((m) => m.AdminEventoForm),
       },

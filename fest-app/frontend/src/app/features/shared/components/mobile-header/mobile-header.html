@@ -47,6 +47,8 @@
                   </a>
                 }
                 @if (!lopdMode()) {
+                  <a class="user-menu__item" role="menuitem" routerLink="/eventos/mi-cuota" (click)="closeUserMenu()">Mi cuota</a>
+                  <a class="user-menu__item" role="menuitem" routerLink="/eventos/mis-pagos" (click)="closeUserMenu()">Mis pagos</a>
                   <a class="user-menu__item" role="menuitem" [routerLink]="['/eventos/perfil']" (click)="closeUserMenu()">
                     Perfil
                   </a>

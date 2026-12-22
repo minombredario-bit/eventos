@@ -1,0 +1,64 @@
+<div class="page-container page-container--centered" aria-live="polite">
+
+  @if (polling() && !payment()) {
+    <!-- Estado inicial: esperando primer resultado -->
+    <div class="result-state result-state--polling">
+      <div class="result-icon spinning">⏳</div>
+      <h2>Verificando el pago...</h2>
+      <p class="muted">Confirmando con la pasarela de pago. Espera un momento.</p>
+      <div class="progress-bar">
+        <div class="progress-bar__fill" [style.width]="progressPercent() + '%'"></div>
+      </div>
+    </div>
+
+  } @else if (timedOut() && !isTerminal()) {
+    <!-- Timeout: no se recibió confirmación en el tiempo límite -->
+    <app-payment-alert
+      type="warning"
+      title="No hemos podido confirmar el estado"
+      message="Tu pago puede estar siendo procesado. Comprueba el estado en 'Mis pagos'."
+      [showAction]="true"
+      actionLabel="Ver mis pagos"
+      (action)="goToMyPayments()"
+    />
+
+  } @else {
+    <!-- Estado conocido -->
+    <app-payment-alert
+      [type]="alertData().type"
+      [title]="alertData().title"
+      [message]="alertData().message"
+    />
+
+    @if (payment()) {
+      <div class="result-detail card">
+        <div class="detail-row">
+          <span class="label">Estado</span>
+          <app-payment-status-badge [status]="payment()!.status" />
+        </div>
+        @if (payment()!.authorizationCode) {
+          <div class="detail-row">
+            <span class="label">Autorización</span>
+            <span class="mono">{{ payment()!.authorizationCode }}</span>
+          </div>
+        }
+        <div class="detail-row">
+          <span class="label">Importe</span>
+          <span>{{ formatAmount(payment()!.amountCents) }}</span>
+        </div>
+        @if (payment()!.paidAt) {
+          <div class="detail-row">
+            <span class="label">Fecha</span>
+            <span>{{ payment()!.paidAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="result-actions">
+      <a routerLink="/eventos/inicio" class="btn btn-primary">Ir al inicio</a>
+      <a routerLink="/eventos/mis-pagos" class="btn btn-ghost">Mis pagos</a>
+    </div>
+  }
+
+</div>

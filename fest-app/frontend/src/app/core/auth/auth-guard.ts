@@ -32,6 +32,7 @@ export const adminGuard: CanActivateFn = () => {
   const user = authStore.user();
   const roles = Array.isArray(user?.roles) ? user.roles : [];
   const canEnterAdmin =
+    roles.includes('ROLE_CONTABLE') || roles.includes('ROLE_ADMIN') ||
     roles.includes('ROLE_ADMIN_ENTIDAD') ||
     roles.includes('ROLE_SUPERADMIN') ||
     roles.includes('ROLE_EVENTO');
@@ -73,8 +74,12 @@ export const fullAdminGuard: CanActivateFn = (
   const user = authStore.user();
   const roles = Array.isArray(user?.roles) ? user.roles : [];
 
-  if (roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN')) {
+  if (roles.includes('ROLE_ADMIN') || roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN')) {
     return true;
+  }
+
+  if (roles.includes('ROLE_CONTABLE') && !roles.includes('ROLE_EVENTO')) {
+    return router.createUrlTree(['/admin/pagos']);
   }
 
   if (roles.includes('ROLE_EVENTO')) {

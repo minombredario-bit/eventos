@@ -1,0 +1,169 @@
+<div class="page-container">
+  <div class="page-header">
+    <button class="btn btn-ghost btn-sm" (click)="goBack()">← Volver</button>
+    <h1 class="page-title">Detalle de pago</h1>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando...</div>
+
+  } @else if (errorMessage() && !payment()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+  } @else if (payment()) {
+
+    @if (successMessage()) {
+      <div class="alert alert-success">{{ successMessage() }}</div>
+    }
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <!-- ── Datos principales ──────────────────────────────────── -->
+    <div class="card detail-card">
+      <div class="detail-row">
+        <span class="label">Estado</span>
+        <app-payment-status-badge [status]="payment()!.status" />
+      </div>
+      <div class="detail-row">
+        <span class="label">Tipo</span>
+        <span>{{ PAYMENT_TYPE_LABEL[payment()!.type] }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Importe</span>
+        <span class="amount">{{ payment()!.amountFormatted }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Pedido Redsys</span>
+        <!-- Pedido técnico: visible solo en panel admin, no al usuario final -->
+        <span class="mono">{{ payment()!.redsysOrder }}</span>
+      </div>
+      @if (payment()!.authorizationCode) {
+        <div class="detail-row">
+          <span class="label">Autorización</span>
+          <span class="mono">{{ payment()!.authorizationCode }}</span>
+        </div>
+      }
+      <div class="detail-row">
+        <span class="label">Intentos</span>
+        <span>{{ payment()!.attempts }}</span>
+      </div>
+      @if (payment()!.lastErrorMessage) {
+        <div class="detail-row">
+          <span class="label">Último error</span>
+          <span class="error-text">{{ payment()!.lastErrorMessage }}</span>
+        </div>
+      }
+      <div class="detail-row">
+        <span class="label">Creado</span>
+        <span>{{ payment()!.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+      </div>
+      @if (payment()!.paidAt) {
+        <div class="detail-row">
+          <span class="label">Pagado</span>
+          <span>{{ payment()!.paidAt | date:'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+      }
+      @if (payment()!.cardMaskDisplay) {
+        <div class="detail-row">
+          <span class="label">Tarjeta</span>
+          <!-- Siempre enmascarada — nunca el token completo -->
+          <span class="mono">{{ payment()!.cardMaskDisplay }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- ── Datos del reembolso (si existe) ───────────────────── -->
+    @if (payment()!.refundedAt) {
+      <div class="card card--refund">
+        <h3 class="section-title">↩️ Reembolso</h3>
+        <div class="detail-row">
+          <span class="label">Importe devuelto</span>
+          <span>{{ formatAmount(payment()!.refundedAmountCents!) }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Fecha</span>
+          <span>{{ payment()!.refundedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        @if (payment()!.refundAuthCode) {
+          <div class="detail-row">
+            <span class="label">Cód. autorización</span>
+            <span class="mono">{{ payment()!.refundAuthCode }}</span>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ── Datos del usuario ──────────────────────────────────── -->
+    <div class="card">
+      <h3 class="section-title">Socio</h3>
+      <div class="detail-row">
+        <span class="label">Nombre</span>
+        <span>{{ payment()!.userName }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Email</span>
+        <span>{{ payment()!.userEmail }}</span>
+      </div>
+    </div>
+
+    <!-- ── Respuesta Redsys (solo ROLE_ADMIN, datos técnicos) ─── -->
+    @if (isAdmin() && payment()!.redsysResponse) {
+      <details class="raw-response">
+        <summary>🔍 Respuesta completa Redsys (solo admin)</summary>
+        <pre>{{ payment()!.redsysResponse | json }}</pre>
+      </details>
+    }
+
+    <!-- ── Acciones ───────────────────────────────────────────── -->
+    <div class="actions-zone">
+
+      <!-- Reintentar cobro: ROLE_CONTABLE, solo suscripciones fallidas -->
+      @if (canRetry()) {
+        <div class="action-block">
+          <h3 class="section-title">Reintentar cobro</h3>
+          <p class="muted">
+            Lanza un cobro MIT con la tarjeta guardada del socio.
+            Intentos actuales: {{ payment()!.attempts }}.
+          </p>
+          <button
+            class="btn btn-secondary"
+            [disabled]="retrying()"
+            (click)="retryPayment()"
+          >
+            @if (retrying()) { 🔄 Reintentando... } @else { 🔁 Reintentar cobro }
+          </button>
+        </div>
+      }
+
+      <!-- Reembolsar: solo ROLE_ADMIN, solo pagos en estado paid -->
+      @if (canRefund()) {
+        <div class="action-block action-block--danger">
+          <h3 class="section-title">Reembolsar pago</h3>
+          <p class="muted">
+            Reembolsable: {{ formatAmount(payment()!.refundableAmountCents) }}.
+            Esta acción es irreversible.
+          </p>
+          <button
+            class="btn btn-danger"
+            [disabled]="showRefundModal()"
+            (click)="openRefundModal()"
+          >
+            ↩️ Reembolsar
+          </button>
+        </div>
+      }
+
+    </div>
+
+  }
+</div>
+
+<!-- Modal de reembolso -->
+@if (showRefundModal() && payment()) {
+  <app-refund-modal
+    [payment]="payment()!"
+    (refunded)="onRefunded($event)"
+    (cancelled)="closeRefundModal()"
+  />
+}

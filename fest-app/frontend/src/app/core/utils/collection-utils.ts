@@ -30,7 +30,7 @@ export function parsePaginatedCollection<T>(r: unknown): PaginatedCollection<T> 
   return {
     items,
     totalItems: Number.isFinite(totalItems) ? totalItems : items.length,
-    hasNext: Boolean(view['next'] ?? view['hydra:next']),
-    hasPrevious: Boolean(view['previous'] ?? view['hydra:previous']),
+    hasNext: Boolean(view['hasNext'] ?? view['next'] ?? view['hydra:next']),
+    hasPrevious: Boolean(view['hasPrevious'] ?? view['previous'] ?? view['hydra:previous']),
   };
 }

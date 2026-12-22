@@ -1,0 +1,12 @@
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 12px; font-size: 0.82rem; font-weight: 600;
+}
+.status-pending   { background: #fff3cd; color: #856404; }
+.status-paid      { background: #d1e7dd; color: #0a3622; }
+.status-failed    { background: #f8d7da; color: #58151c; }
+.status-cancelled { background: #e2e3e5; color: #41464b; }
+.status-refunded  { background: #cff4fc; color: #055160; }
+.status-unpaid    { background: #ffe5d0; color: #7c3700; }
+.status-active    { background: #d1e7dd; color: #0a3622; }
+.status-expired   { background: #e2e3e5; color: #41464b; }

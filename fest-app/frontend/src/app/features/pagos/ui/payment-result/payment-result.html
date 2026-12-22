@@ -1,0 +1,58 @@
+<div class="page-container page-container--centered">
+
+  @if (polling() && !payment()) {
+    <div class="result-state result-state--polling">
+      <div class="result-icon spinning">🔄</div>
+      <h2>Verificando el pago...</h2>
+      <p class="muted">Esto puede tardar unos segundos.</p>
+    </div>
+
+  } @else if (resolvedStatus === PaymentStatus.Paid) {
+    <div class="result-state result-state--success">
+      <div class="result-icon">✅</div>
+      <h2>Pago completado</h2>
+      <p>Tu inscripción ha sido confirmada.</p>
+      @if (payment()?.authorizationCode) {
+        <p class="muted">Código de autorización: {{ payment()!.authorizationCode }}</p>
+      }
+      <div class="result-actions">
+        <button class="btn btn-primary" (click)="goHome()">Volver al inicio</button>
+        <button class="btn btn-ghost" (click)="goToMyPayments()">Ver mis pagos</button>
+      </div>
+    </div>
+
+  } @else if (resolvedStatus === PaymentStatus.Failed) {
+    <div class="result-state result-state--error">
+      <div class="result-icon">❌</div>
+      <h2>El pago no se ha completado</h2>
+      @if (payment()?.lastErrorMessage) {
+        <p class="muted">{{ payment()!.lastErrorMessage }}</p>
+      } @else {
+        <p>El banco ha denegado el pago. Puedes intentarlo de nuevo.</p>
+      }
+      <div class="result-actions">
+        <button class="btn btn-primary" (click)="goHome()">Volver al inicio</button>
+      </div>
+    </div>
+
+  } @else if (resolvedStatus === PaymentStatus.Pending || polling()) {
+    <div class="result-state result-state--pending">
+      <div class="result-icon">🕐</div>
+      <h2>Pago pendiente de confirmación</h2>
+      <p>Tu pago está siendo procesado. Recibirás confirmación en breve.</p>
+      <div class="result-actions">
+        <button class="btn btn-ghost" (click)="goToMyPayments()">Ver estado del pago</button>
+      </div>
+    </div>
+
+  } @else {
+    <div class="result-state result-state--unknown">
+      <div class="result-icon">❓</div>
+      <h2>Estado desconocido</h2>
+      <p>No pudimos determinar el resultado. Revisa tu historial de pagos.</p>
+      <div class="result-actions">
+        <button class="btn btn-primary" (click)="goToMyPayments()">Ver mis pagos</button>
+      </div>
+    </div>
+  }
+</div>

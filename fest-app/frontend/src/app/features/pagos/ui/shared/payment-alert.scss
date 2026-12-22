@@ -1,0 +1,14 @@
+.payment-alert {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 16px; border-radius: 8px; margin-bottom: 16px;
+}
+.payment-alert--success  { background: #d1e7dd; border-left: 4px solid #0a3622; }
+.payment-alert--error    { background: #f8d7da; border-left: 4px solid #58151c; }
+.payment-alert--warning  { background: #fff3cd; border-left: 4px solid #856404; }
+.payment-alert--info     { background: #cff4fc; border-left: 4px solid #055160; }
+.payment-alert--pending  { background: #f8f9fa; border-left: 4px solid #6c757d; }
+.payment-alert__icon { font-size: 1.3rem; flex-shrink: 0; }
+.payment-alert__body { flex: 1; }
+.payment-alert__title { display: block; font-size: 0.95rem; }
+.payment-alert__message { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.85; }
+.payment-alert__close { background: none; border: none; cursor: pointer; opacity: 0.6; }

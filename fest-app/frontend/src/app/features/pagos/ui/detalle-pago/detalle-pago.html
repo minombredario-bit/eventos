@@ -1,0 +1,107 @@
+<div class="page-container">
+  <div class="page-header">
+    <button class="btn btn-ghost" (click)="goBack()">← Volver</button>
+    <h1 class="page-title">Detalle de pago</h1>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando...</div>
+
+  } @else if (errorMessage() && !payment()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+  } @else if (payment()) {
+    @if (successMessage()) { <div class="alert alert-success">{{ successMessage() }}</div> }
+    @if (errorMessage())   { <div class="alert alert-error" role="alert">{{ errorMessage() }}</div> }
+
+    <div class="card detail-card">
+      <div class="detail-row">
+        <span class="label">Estado</span>
+        <span class="status-badge {{ PAYMENT_STATUS_CSS[payment()!.status] }}">
+          {{ PAYMENT_STATUS_ICON[payment()!.status] }} {{ PAYMENT_STATUS_LABEL[payment()!.status] }}
+        </span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Tipo</span>
+        <span>{{ PAYMENT_TYPE_LABEL[payment()!.type] }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Importe</span>
+        <span class="amount">{{ amountFormatted() }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Pedido Redsys</span>
+        <span class="mono">{{ payment()!.redsysOrder }}</span>
+      </div>
+      @if (payment()!.authorizationCode) {
+        <div class="detail-row">
+          <span class="label">Autorización</span>
+          <span class="mono">{{ payment()!.authorizationCode }}</span>
+        </div>
+      }
+      <div class="detail-row">
+        <span class="label">Intentos</span>
+        <span>{{ payment()!.attempts }}</span>
+      </div>
+      @if (payment()!.lastErrorMessage) {
+        <div class="detail-row">
+          <span class="label">Último error</span>
+          <span class="error-msg">{{ payment()!.lastErrorMessage }}</span>
+        </div>
+      }
+      <div class="detail-row">
+        <span class="label">Creado</span>
+        <span>{{ payment()!.createdAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+      </div>
+      @if (payment()!.paidAt) {
+        <div class="detail-row">
+          <span class="label">Pagado</span>
+          <span>{{ payment()!.paidAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+        </div>
+      }
+      @if (payment()!.failedAt) {
+        <div class="detail-row">
+          <span class="label">Falló</span>
+          <span>{{ payment()!.failedAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+        </div>
+      }
+      @if (payment()!.cardMaskDisplay) {
+        <div class="detail-row">
+          <span class="label">Tarjeta</span>
+          <span>{{ payment()!.cardMaskDisplay }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- El HTML original accede a payment()!.usuario.nombre/apellidos/email.
+         PaymentDetail expone userName y userEmail como campos planos.
+         Si el backend devuelve un objeto usuario anidado, ajusta el DTO.
+         El campo .usuario se mantiene en el HTML para compatibilidad:
+         añade el getter usuario() en el TS si el backend lo devuelve anidado. -->
+    @if (payment()!.userName) {
+      <h2 class="section-title">Socio</h2>
+      <div class="card">
+        <p>{{ payment()!.userName }}</p>
+        <p class="muted">{{ payment()!.userEmail }}</p>
+      </div>
+    }
+
+    @if (canRetry()) {
+      <div class="danger-zone">
+        <h2 class="section-title">Reintentar cobro</h2>
+        <p class="muted">
+          Lanza un cobro MIT con la tarjeta guardada del socio.
+          Se usa PaymentProcessor::chargeWithToken() del backend.
+          El contador de intentos (actualmente {{ payment()!.attempts }}) se incrementará.
+        </p>
+        <button
+          class="btn btn-danger"
+          [disabled]="retrying()"
+          (click)="retryPayment()"
+        >
+          @if (retrying()) { 🔄 Reintentando... } @else { 🔁 Reintentar cobro MIT }
+        </button>
+      </div>
+    }
+  }
+</div>

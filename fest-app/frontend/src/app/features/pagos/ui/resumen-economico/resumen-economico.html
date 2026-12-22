@@ -1,0 +1,80 @@
+<div class="page-container">
+  <h1 class="page-title">Resumen económico</h1>
+
+  <div class="filters-panel filters-panel--inline">
+    <div class="filter-group">
+      <label>Desde</label>
+      <input type="date" [(ngModel)]="dateFrom">
+    </div>
+    <div class="filter-group">
+      <label>Hasta</label>
+      <input type="date" [(ngModel)]="dateTo">
+    </div>
+    <button class="btn btn-primary btn-sm" [disabled]="loading()" (click)="loadSummary()">
+      @if (loading()) { 🔄 } @else { Actualizar }
+    </button>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @if (summary()) {
+    <div class="kpi-grid">
+      <div class="kpi-card kpi-card--success">
+        <div class="kpi-value">{{ totalCollected() }}</div>
+        <div class="kpi-label">✅ Cobrado</div>
+      </div>
+      <div class="kpi-card kpi-card--pending">
+        <div class="kpi-value">{{ totalPending() }}</div>
+        <div class="kpi-label">🕐 Pendiente</div>
+      </div>
+      <div class="kpi-card kpi-card--error">
+        <div class="kpi-value">{{ totalFailed() }}</div>
+        <div class="kpi-label">❌ Fallido</div>
+      </div>
+      <div class="kpi-card kpi-card--neutral">
+        <div class="kpi-value">{{ totalRefunded() }}</div>
+        <div class="kpi-label">↩️ Devuelto</div>
+      </div>
+      <div class="kpi-card kpi-card--muted">
+        <div class="kpi-value">{{ totalCancelled() }}</div>
+        <div class="kpi-label">🚫 Cancelado</div>
+      </div>
+    </div>
+
+    <div class="summary-tables">
+      <div>
+        <h2 class="section-title">Por estado</h2>
+        <table class="data-table data-table--compact">
+          <thead><tr><th>Estado</th><th>Nº pagos</th></tr></thead>
+          <tbody>
+            @for (entry of objectEntries(summary()!.countByStatus); track entry[0]) {
+              <tr>
+                <td>{{ getStatusLabel(entry[0]) }}</td>
+                <td>{{ entry[1] }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h2 class="section-title">Por tipo</h2>
+        <table class="data-table data-table--compact">
+          <thead><tr><th>Tipo</th><th>Nº pagos</th></tr></thead>
+          <tbody>
+            @for (entry of objectEntries(summary()!.countByType); track entry[0]) {
+              <tr>
+                <td>{{ getTypeLabel(entry[0]) }}</td>
+                <td>{{ entry[1] }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  } @else if (!loading()) {
+    <div class="empty-state">Selecciona un período y pulsa Actualizar.</div>
+  }
+</div>

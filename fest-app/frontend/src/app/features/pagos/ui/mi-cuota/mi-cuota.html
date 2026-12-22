@@ -1,0 +1,72 @@
+<div class="page-container">
+  <h1 class="page-title">Mi cuota mensual</h1>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando...</div>
+
+  } @else if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+  } @else if (!subscription()) {
+    <div class="empty-state">
+      No tienes ninguna cuota registrada.
+      <button class="btn btn-primary" (click)="goToCheckout()">Activar cuota</button>
+    </div>
+
+  } @else {
+    <div class="card subscription-card">
+
+      <div class="status-row">
+        <span class="status-badge status-{{ subscription()!.status }}">
+          {{ statusLabel() }}
+        </span>
+      </div>
+
+      <div class="detail-row">
+        <span class="label">Cuota mensual</span>
+        <span class="value amount">{{ monthlyAmount() }}</span>
+      </div>
+
+      @if (subscription()!.hasValidToken) {
+        <div class="detail-row">
+          <span class="label">Tarjeta</span>
+          <span class="value">
+            💳 {{ subscription()!.cardMaskDisplay ?? '···· guardada' }}
+            @if (subscription()!.cardExpiry) {
+              <span class="muted">(cad. {{ subscription()!.cardExpiry }})</span>
+            }
+          </span>
+        </div>
+      }
+
+      @if (subscription()!.nextBillingDate) {
+        <div class="detail-row">
+          <span class="label">Próximo cobro</span>
+          <span class="value">{{ subscription()!.nextBillingDate | date:'dd/MM/yyyy' }}</span>
+        </div>
+      }
+
+      @if (subscription()!.failedAttempts > 0) {
+        <div class="alert alert-warning">
+          ⚠️ {{ subscription()!.failedAttempts }} intento(s) fallido(s) consecutivo(s).
+          @if (subscription()!.failedAttempts >= subscription()!.maxFailedAttempts - 1) {
+            Tu cuota puede quedar suspendida si el próximo cobro falla.
+          }
+        </div>
+      }
+    </div>
+
+    <div class="actions">
+      @if (needsInit()) {
+        <button class="btn btn-primary" (click)="goToCheckout()">💳 Activar mi cuota</button>
+      }
+      @if (isActive() && subscription()!.hasValidToken) {
+        <button class="btn btn-secondary" (click)="goToUpdateCard()">🔄 Cambiar tarjeta</button>
+      }
+      @if (isActive() && !subscription()!.hasValidToken) {
+        <button class="btn btn-secondary" (click)="goToCheckout()">💳 Añadir tarjeta</button>
+      }
+      <button class="btn btn-ghost" (click)="goToMyPayments()">📋 Ver mis pagos</button>
+    </div>
+  }
+</div>

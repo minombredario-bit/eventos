@@ -1,0 +1,45 @@
+<div class="page-container">
+  <h1 class="page-title">Mis pagos</h1>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando tus pagos...</div>
+
+  } @else if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+  } @else if (payments().length === 0) {
+    <div class="empty-state">No tienes pagos registrados.</div>
+
+  } @else {
+    <p class="results-summary">{{ totalItems() }} pago(s) en total</p>
+
+    <ul class="payments-list">
+      @for (p of payments(); track p.id) {
+        <li class="payment-item">
+          <div class="payment-header">
+            <span class="payment-type">{{ PAYMENT_TYPE_LABEL[p.type] }}</span>
+            <span class="payment-amount">{{ formatAmount(p.amountCents) }}</span>
+          </div>
+          <div class="payment-meta">
+            <span class="status-badge {{ PAYMENT_STATUS_CSS[p.status] }}">
+              {{ PAYMENT_STATUS_ICON[p.status] }} {{ PAYMENT_STATUS_LABEL[p.status] }}
+            </span>
+            <span class="muted">{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+          @if (p.redsysOrder) {
+            <div class="payment-order muted">Pedido: {{ p.redsysOrder }}</div>
+          }
+          @if (p.attempts > 1) {
+            <div class="payment-attempts muted">{{ p.attempts }} intentos</div>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="pagination">
+      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">← Anterior</button>
+      <span class="page-indicator">Página {{ currentPage() }}</span>
+      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">Siguiente →</button>
+    </div>
+  }
+</div>

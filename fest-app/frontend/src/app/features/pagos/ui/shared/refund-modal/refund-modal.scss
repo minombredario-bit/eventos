@@ -1,0 +1,70 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, .5);
+  z-index: 1000;
+  box-sizing: border-box;
+}
+
+.modal {
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: white;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.modal-title { margin: 0; font-size: 1.05rem; }
+.modal-close { background: none; border: none; cursor: pointer; font-size: 1.2rem; }
+.modal-body { padding: 16px; }
+
+.modal-footer {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  padding: 16px;
+  border-top: 1px solid #eee;
+}
+
+.refund-payment-info { background: #f8f9fa; border-radius: 8px; padding: 14px; margin-bottom: 20px; }
+.info-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 0.9rem; border-bottom: 1px solid #eee; }
+.info-row:last-child { border-bottom: none; }
+.label { color: #666; }
+.amount-refundable { font-weight: 700; color: #0a3622; }
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; }
+.form-input { width: 100%; padding: 10px 12px; border: 1px solid #dee2e6; border-radius: 6px; font-size: 0.9rem; box-sizing: border-box; }
+.form-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: block; }
+.radio-group { display: flex; flex-direction: column; gap: 8px; }
+.radio-option { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; }
+.required { color: #dc3545; }
+.refund-warning { background: #fff3cd; border-left: 3px solid #856404; padding: 10px 14px; border-radius: 4px; font-size: 0.85rem; margin-top: 16px; }
+.alert-error { background: #f8d7da; padding: 10px 14px; border-radius: 6px; font-size: 0.9rem; }
+.btn { width: 100%; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; border: none; }
+.btn-ghost { background: transparent; border: 1px solid #dee2e6; }
+.btn-danger { background: #dc3545; color: white; }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+@media (min-width: 640px) {
+  .modal-backdrop { align-items: center; padding: 24px; }
+  .modal { width: min(480px, 95vw); border-radius: 12px; }
+  .modal-header { padding: 20px 24px; }
+  .modal-title { font-size: 1.1rem; }
+  .modal-body { padding: 24px; }
+  .modal-footer { flex-direction: row; justify-content: flex-end; gap: 12px; padding: 16px 24px; }
+  .info-row { flex-direction: row; justify-content: space-between; }
+  .btn { width: auto; }
+}

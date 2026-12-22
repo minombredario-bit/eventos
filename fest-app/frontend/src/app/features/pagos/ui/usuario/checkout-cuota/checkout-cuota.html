@@ -1,0 +1,24 @@
+<div class="page-container">
+  <h1 class="page-title">{{ title }}</h1>
+
+  <p class="page-desc">
+    Serás redirigido a la pasarela de pago segura de tu banco.
+    @if (action !== 'update-card') {
+      Tu tarjeta quedará guardada para renovaciones automáticas.
+    }
+  </p>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <button
+    class="btn btn-primary btn-large"
+    [disabled]="paying()"
+    (click)="pay()"
+  >
+    @if (paying()) { 🔄 Redirigiendo a la pasarela... } @else { {{ buttonLabel }} }
+  </button>
+
+  <p class="security-note">🔒 Pago seguro gestionado por Redsys. No guardamos los datos de tu tarjeta.</p>
+</div>

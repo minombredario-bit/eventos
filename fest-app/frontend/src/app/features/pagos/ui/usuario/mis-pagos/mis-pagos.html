@@ -1,0 +1,46 @@
+<div class="page-container">
+  <h1 class="page-title">Mis pagos</h1>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando tus pagos...</div>
+
+  } @else if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+  } @else if (payments().length === 0) {
+    <div class="empty-state">No tienes pagos registrados.</div>
+
+  } @else {
+    <p class="results-summary">{{ totalItems() }} pago(s)</p>
+
+    <ul class="payments-list">
+      @for (p of payments(); track p.id) {
+        <li class="payment-item">
+          <div class="payment-header">
+            <span class="payment-type">{{ PAYMENT_TYPE_LABEL[p.type] }}</span>
+            <span class="payment-amount">{{ formatAmount(p.amountCents) }}</span>
+          </div>
+          <div class="payment-meta">
+            <app-payment-status-badge [status]="p.status" />
+            <span class="payment-date muted">{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+          @if (p.refundedAmountCents) {
+            <div class="refund-info">
+              ↩️ Reembolso: {{ formatAmount(p.refundedAmountCents) }}
+              @if (p.refundedAt) { el {{ p.refundedAt | date:'dd/MM/yyyy' }} }
+            </div>
+          }
+          @if (p.attempts > 1) {
+            <div class="attempts-info muted">{{ p.attempts }} intentos de cobro</div>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="pagination">
+      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">← Anterior</button>
+      <span class="muted">Página {{ currentPage() }}</span>
+      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">Siguiente →</button>
+    </div>
+  }
+</div>

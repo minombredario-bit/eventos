@@ -21,36 +21,60 @@ export class AdminShell {
       label: 'Dashboard',
       icon: '📊',
       route: '/admin/dashboard',
-      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_SUPERADMIN'],
+      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
     },
     {
       key: 'eventos',
       label: 'Eventos',
       icon: '🎉',
       route: '/admin/eventos',
-      // sin visibleFor → visible para cualquier rol admin
+      visibleFor: ['ROLE_EVENTO', 'ROLE_ADMIN_ENTIDAD', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
     },
     {
       key: 'censo',
       label: 'Censo',
       icon: '👥',
       route: '/admin/censo-usuarios',
-      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_SUPERADMIN'],
+      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
     },
     {
       key: 'entidad',
       label: 'Entidad',
       icon: '🏛️',
       route: '/admin/entidad',
-      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_SUPERADMIN'],
+      visibleFor: ['ROLE_ADMIN_ENTIDAD', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
+    },
+    {
+      key: 'pagos',
+      label: 'Pagos',
+      icon: '💳',
+      route: '/admin/pagos',
+      visibleFor: ['ROLE_CONTABLE', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
+    },
+    {
+      key: 'resumen-pagos',
+      label: 'Resumen',
+      icon: '📈',
+      route: '/admin/resumen-economico',
+      visibleFor: ['ROLE_CONTABLE', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
+    },
+    {
+      key: 'impagadas',
+      label: 'Impagadas',
+      icon: '⚠️',
+      route: '/admin/pagos/impagadas',
+      visibleFor: ['ROLE_CONTABLE', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],
     },
   ];
 
   protected readonly navItems = computed<NavItem[]>(() => {
     const roles: string[] = this.authStore.user()?.roles ?? [];
-    return this.navDefs.filter(({ visibleFor }) =>
+    const items = this.navDefs.filter(({ visibleFor }) =>
       !visibleFor?.length || visibleFor.some(r => roles.includes(r))
     );
+    return items.some(item => item.key === 'eventos') ? items : [
+      { key: 'inicio', label: 'Vista usuario', route: '/eventos/inicio', icon: '🏠' }, ...items,
+    ];
   });
 
   constructor() {

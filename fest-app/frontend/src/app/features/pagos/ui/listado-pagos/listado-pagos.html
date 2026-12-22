@@ -1,0 +1,98 @@
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title">Listado de pagos</h1>
+    <button class="btn btn-secondary" [disabled]="exporting()" (click)="exportExcel()">
+      @if (exporting()) { 🔄 Exportando... } @else { 📥 Exportar Excel }
+    </button>
+  </div>
+
+  @if (errorMessage()) { <div class="alert alert-error" role="alert">{{ errorMessage() }}</div> }
+  @if (successMessage()) { <div class="alert alert-success">{{ successMessage() }}</div> }
+
+  <div class="filters-panel">
+    <div class="filter-group">
+      <label>Estado</label>
+      <select [(ngModel)]="filterStatus" (change)="applyFilters()">
+        <option value="">Todos</option>
+        @for (s of statusOptions; track s) {
+          <option [value]="s">{{ PAYMENT_STATUS_LABEL[s] }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Tipo</label>
+      <select [(ngModel)]="filterType" (change)="applyFilters()">
+        <option value="">Todos</option>
+        @for (t of typeOptions; track t) {
+          <option [value]="t">{{ PAYMENT_TYPE_LABEL[t] }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Desde</label>
+      <input type="date" [(ngModel)]="filterDateFrom" (change)="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <label>Hasta</label>
+      <input type="date" [(ngModel)]="filterDateTo" (change)="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <label>ID usuario</label>
+      <input type="text" [(ngModel)]="filterUserId" placeholder="UUID usuario"
+             (blur)="applyFilters()">
+    </div>
+    <button class="btn btn-ghost btn-sm" (click)="resetFilters()">Limpiar</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando pagos...</div>
+
+  } @else if (payments().length === 0) {
+    <div class="empty-state">No hay pagos con los filtros seleccionados.</div>
+
+  } @else {
+    <p class="results-summary">{{ totalItems() }} resultado(s)</p>
+
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Tipo</th>
+        <th>Importe</th>
+        <th>Estado</th>
+        <th>Pedido Redsys</th>
+        <th>Intentos</th>
+        <th></th>
+      </tr>
+      </thead>
+      <tbody>
+        @for (p of payments(); track p.id) {
+          <tr class="data-row clickable" (click)="goToDetail(p.id)">
+            <td>{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ PAYMENT_TYPE_LABEL[p.type] }}</td>
+            <td class="amount">{{ formatAmount(p.amountCents) }}</td>
+            <td>
+              <span class="status-badge {{ PAYMENT_STATUS_CSS[p.status] }}">
+                {{ PAYMENT_STATUS_LABEL[p.status] }}
+              </span>
+            </td>
+            <td class="mono">{{ p.redsysOrder }}</td>
+            <td class="center">{{ p.attempts }}</td>
+            <td>
+              <button class="btn btn-ghost btn-sm"
+                      (click)="goToDetail(p.id); $event.stopPropagation()">
+                Ver →
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="pagination">
+      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">← Anterior</button>
+      <span>Página {{ currentPage() }}</span>
+      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">Siguiente →</button>
+    </div>
+  }
+</div>

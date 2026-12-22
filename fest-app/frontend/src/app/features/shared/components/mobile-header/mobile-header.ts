@@ -75,7 +75,7 @@ export class MobileHeader {
     return Array.isArray(roles) && (
       roles.includes('ROLE_ADMIN_ENTIDAD') ||
       roles.includes('ROLE_SUPERADMIN') ||
-      roles.includes('ROLE_EVENTO')
+      roles.includes('ROLE_EVENTO') || roles.includes('ROLE_CONTABLE') || roles.includes('ROLE_ADMIN')
     );
   }
 
@@ -90,7 +90,8 @@ export class MobileHeader {
   protected viewSwitchRoute(): string {
     if (this.isAdminView()) return '/eventos/inicio';
     const roles = this.authService.userSignal()?.roles ?? [];
-    const isFullAdmin = roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN');
+    if (roles.includes('ROLE_CONTABLE') && !roles.includes('ROLE_ADMIN') && !roles.includes('ROLE_SUPERADMIN')) return '/admin/pagos';
+    const isFullAdmin = roles.includes('ROLE_ADMIN') || roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN');
     return isFullAdmin ? '/admin/dashboard' : '/admin/eventos';
   }
 

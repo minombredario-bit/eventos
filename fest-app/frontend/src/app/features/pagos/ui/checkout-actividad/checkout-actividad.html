@@ -1,0 +1,48 @@
+<div class="page-container page-container--narrow">
+  <h1 class="page-title">Pago de actividad</h1>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">🔄 Cargando...</div>
+
+  } @else if (successMessage()) {
+    <div class="alert alert-success">{{ successMessage() }}</div>
+
+  } @else {
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (activityName()) {
+      <div class="card checkout-card">
+        <h2>{{ activityName() }}</h2>
+        @if (activityDate()) {
+          <p class="muted">{{ activityDate() | date:'dd/MM/yyyy' }}</p>
+        }
+        @if (amountCents()) {
+          <div class="checkout-amount">{{ formatAmount(amountCents()!) }}</div>
+        }
+      </div>
+    }
+
+    @if (subscription()?.hasValidToken) {
+      <p class="payment-method-hint">
+        💳 Se usará tu tarjeta guardada: **** {{ subscription()!.cardMaskDisplay?.slice(-4) }}
+      </p>
+    } @else {
+      <p class="payment-method-hint muted">
+        Serás redirigido a la pasarela de pago de tu banco.
+      </p>
+    }
+
+    <button
+      class="btn btn-primary btn-large"
+      [disabled]="paying()"
+      (click)="pay()"
+    >
+      @if (paying()) { 🔄 Procesando... } @else { 💳 Pagar ahora }
+    </button>
+
+    <p class="security-note muted">🔒 Pago seguro gestionado por Redsys.</p>
+  }
+</div>

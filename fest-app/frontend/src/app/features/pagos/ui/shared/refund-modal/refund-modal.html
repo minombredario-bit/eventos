@@ -1,0 +1,105 @@
+<div class="modal-backdrop" (click)="onCancel()">
+  <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-labelledby="refund-title" aria-modal="true">
+
+    <div class="modal-header">
+      <h2 class="modal-title" id="refund-title">↩️ Reembolsar pago</h2>
+      <button class="modal-close" (click)="onCancel()" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Info del pago -->
+      <div class="refund-payment-info">
+        <div class="info-row">
+          <span class="label">Importe original</span>
+          <span class="value">{{ payment().amountFormatted }}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Reembolsable</span>
+          <span class="value amount-refundable">
+            {{ formatAmount(payment().refundableAmountCents) }}
+          </span>
+        </div>
+        <div class="info-row">
+          <span class="label">Usuario</span>
+          <span class="value">{{ payment().userName }}</span>
+        </div>
+      </div>
+
+      <!-- Selector de importe -->
+      <div class="form-group">
+        <label class="form-label">Tipo de reembolso</label>
+        <div class="radio-group">
+          <label class="radio-option">
+            <input type="radio" name="refundType" [(ngModel)]="refundType" value="full">
+            Reembolso total ({{ formatAmount(payment().refundableAmountCents) }})
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="refundType" [(ngModel)]="refundType" value="partial">
+            Reembolso parcial
+          </label>
+        </div>
+      </div>
+
+      @if (refundType === 'partial') {
+        <div class="form-group">
+          <label class="form-label" for="refundAmount">
+            Importe a reembolsar (€)
+          </label>
+          <input
+            id="refundAmount"
+            type="number"
+            class="form-input"
+            [(ngModel)]="partialAmountEuros"
+            min="0.01"
+            [max]="payment().refundableAmountCents / 100"
+            step="0.01"
+            placeholder="0.00"
+          >
+          @if (partialAmountError()) {
+            <span class="form-error" role="alert">{{ partialAmountError() }}</span>
+          }
+        </div>
+      }
+
+      <!-- Motivo del reembolso -->
+      <div class="form-group">
+        <label class="form-label" for="refundReason">Motivo <span class="required">*</span></label>
+        <textarea
+          id="refundReason"
+          class="form-input"
+          [(ngModel)]="reason"
+          rows="3"
+          placeholder="Indica el motivo del reembolso..."
+          maxlength="500"
+        ></textarea>
+        @if (reasonError()) {
+          <span class="form-error" role="alert">{{ reasonError() }}</span>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+      }
+
+      <!-- Aviso: acción irreversible -->
+      <p class="refund-warning">
+        ⚠️ Esta acción es irreversible. Una vez procesado el reembolso en Redsys
+        no podrá deshacerse desde esta aplicación.
+      </p>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" (click)="onCancel()" [disabled]="refunding()">
+        Cancelar
+      </button>
+      <button
+        class="btn btn-danger"
+        [disabled]="refunding()"
+        (click)="onConfirm()"
+      >
+        @if (refunding()) { 🔄 Procesando... }
+        @else { ↩️ Confirmar reembolso }
+      </button>
+    </div>
+  </div>
+</div>
