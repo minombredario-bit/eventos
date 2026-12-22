@@ -22,6 +22,24 @@ final class ExportarUsuariosExcelProvider implements ProviderInterface
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): BinaryFileResponse
     {
+        // Las versiones anteriores de la PWA enviaban meses como límites de fecha.
+        $filters = $context['filters'] ?? [];
+        foreach (['after' => 'mesNacimientoDesde', 'before' => 'mesNacimientoHasta'] as $key => $param) {
+            $month = $filters['fechaNacimiento'][$key] ?? null;
+            if (is_string($month) && preg_match('/^(0?[1-9]|1[0-2])$/D', $month)) {
+                $filters[$param] ??= $month;
+            }
+        }
+
+        $baja = $filters['fechaBajaCenso']['exists'] ?? null;
+        if (in_array($baja, ['true', 'false'], true) && !isset($filters['exists']['fechaBajaCenso'])) {
+            $filters['exists']['fechaBajaCenso'] = $baja;
+            if ($baja === 'false') {
+                $filters['exists']['fechaAltaCenso'] ??= 'true';
+            }
+        }
+        $context['filters'] = $filters;
+
         /** @var iterable<Usuario> $coleccion */
         $coleccion = $this->collectionProvider->provide($operation, $uriVariables, $context);
 

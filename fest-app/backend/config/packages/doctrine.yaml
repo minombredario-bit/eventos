@@ -14,8 +14,8 @@ doctrine:
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: true
         dql:
-            datetime_functions:
-                MONTH: DoctrineExtensions\Query\Mysql\Month
+            numeric_functions:
+                MONTH: App\Doctrine\MonthFunction
         mappings:
             App:
                 type: attribute

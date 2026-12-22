@@ -24,6 +24,15 @@ import {
 } from '../domain/admin.models';
 import {environment} from '../../../../environments/environment';
 
+interface UsuariosFiltros {
+  search?: string;
+  filtro?: UsuariosFiltro;
+  estadoValidacion?: string;
+  tipoPersona?: string;
+  mesNacimientoDesde?: string;
+  mesNacimientoHasta?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
@@ -43,27 +52,10 @@ export class AdminApi {
     );
   }
 
-  getUsuarios(options: {
-    search?: string;
-    filtro?: UsuariosFiltro;
-    estadoValidacion?: string;
-    tipoPersona?: string;
-    mesNacimientoDesde?: string;
-    mesNacimientoHasta?: string;
-    page?: number;
-    itemsPerPage?: number;
-  } = {}): Observable<UsuariosPage> {
-    let params = new HttpParams();
-
-    const search       = (options.search ?? '').trim();
-    const filtro       = options.filtro ?? 'censado';
-    const page         = options.page ?? 1;
-    const itemsPerPage = options.itemsPerPage ?? 10;
-
-    params = params
-      .set('page', page)
-      .set('itemsPerPage', itemsPerPage)
-      .set('order[nombreCompleto]', 'asc');
+  private usuariosParams(options: UsuariosFiltros): HttpParams {
+    let params = new HttpParams().set('order[nombreCompleto]', 'asc');
+    const search = (options.search ?? '').trim();
+    const filtro = options.filtro ?? 'censado';
 
     if (filtro === 'censado') {
       params = params
@@ -97,6 +89,19 @@ export class AdminApi {
         search,
       );
     }
+
+    return params;
+  }
+
+  getUsuarios(options: UsuariosFiltros & {
+    page?: number;
+    itemsPerPage?: number;
+  } = {}): Observable<UsuariosPage> {
+    const page = options.page ?? 1;
+    const itemsPerPage = options.itemsPerPage ?? 10;
+    const params = this.usuariosParams(options)
+      .set('page', page)
+      .set('itemsPerPage', itemsPerPage);
 
     return this.http
       .get<ApiCollection<Usuario>>(`${environment.apiUrl}/usuarios`, { params })
@@ -339,25 +344,11 @@ export class AdminApi {
     });
   }
 
-  exportarUsuariosExcel(params?: {
-    search?: string;           // ?nombreCompleto=mar
-    filtro?: string;           // 'censado' | 'no_censado' | 'todos'
-    tipoPersona?: string;      // ?tipoPersona[]=adulto
-    mesNacimientoDesde?: string;  // ?fechaNacimiento[after]=YYYY-MM-DD
-    mesNacimientoHasta?: string;  // ?fechaNacimiento[before]=YYYY-MM-DD
+  exportarUsuariosExcel(options: UsuariosFiltros & {
     soloCumples?: boolean;
-  }): Observable<HttpResponse<Blob>> {
-    let httpParams = new HttpParams().set('pagination', 'false')
-
-    if (params?.search)              httpParams = httpParams.set('nombreCompleto', params.search);
-    if (params?.tipoPersona)         httpParams = httpParams.set('tipoPersona[]', params.tipoPersona);
-    if (params?.mesNacimientoDesde) httpParams = httpParams.set('fechaNacimiento[after]',  params.mesNacimientoDesde);
-    if (params?.mesNacimientoHasta) httpParams = httpParams.set('fechaNacimiento[before]', params.mesNacimientoHasta);
-    if (params?.soloCumples) httpParams = httpParams.set('soloCumples', '1');
-
-    if (params?.filtro === 'censado')    httpParams = httpParams.set('fechaBajaCenso[exists]', 'false');
-    if (params?.filtro === 'no_censado') httpParams = httpParams.set('fechaBajaCenso[exists]', 'true');
-    // 'todos' → sin parámetro extra
+  } = {}): Observable<HttpResponse<Blob>> {
+    let httpParams = this.usuariosParams(options).set('pagination', false);
+    if (options.soloCumples) httpParams = httpParams.set('soloCumples', '1');
 
     return this.http.get(`${environment.apiUrl}/admin/usuarios-exportar-excel`, {
       params: httpParams,
