@@ -18,8 +18,8 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Path $PSCommandPath -Parent
 $projectRoot = Split-Path -Path $scriptDir -Parent
 $frontendRoot = Join-Path $projectRoot 'frontend'
-$composeFile = Join-Path $projectRoot 'docker-compose.yml'
-$composeProject = 'falles-app'
+$composeFile = Join-Path $projectRoot 'docker-compose.dev.yml'
+$composeProject = 'fest-app'
 
 function Invoke-External {
     param(
@@ -44,26 +44,23 @@ function Invoke-External {
 function Invoke-Compose {
     param([Parameter(Mandatory = $true)][string[]]$ComposeArguments)
 
-    Invoke-External -FilePath 'docker' -Arguments (@('compose', '-p', $composeProject, '-f', $composeFile) + $ComposeArguments) -WorkingDirectory $projectRoot
+    Invoke-External -FilePath 'docker' -Arguments (@('compose', '--profile', 'tools', '-p', $composeProject, '-f', $composeFile) + $ComposeArguments) -WorkingDirectory $projectRoot
 }
 
 if (-not (Test-Path $composeFile)) {
-    throw "No existe docker-compose.yml en la raíz esperada: $composeFile"
+    throw "No existe docker-compose.dev.yml en la raíz esperada: $composeFile"
 }
 
+& (Join-Path $scriptDir 'dev-verify.ps1') -ConfigOnly
 Write-Host '[dev-start] Levantando backend con Docker Compose'
 Invoke-Compose @('up', '-d')
-
-Write-Host '[dev-start] Reparando permisos de Symfony var/ en el contenedor PHP'
-Invoke-Compose @('exec', '-T', '--user', 'root', 'php', 'sh', '-lc', 'cd /var/www/html && ./scripts/fix_var_permissions.sh')
 
 $npmScript = if ($FrontendMode -eq 'net') { 'start:net' } else { 'start:local' }
 $frontendCommand = "Set-Location '$frontendRoot'; npm run $npmScript"
 
-Write-Host "[dev-start] Abriendo el frontend en una nueva ventana con '$npmScript'"
-Start-Process powershell.exe -ArgumentList @('-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $frontendCommand) | Out-Null
+Write-Host "[dev-start] Iniciando el frontend con '$npmScript'"
+Start-Process -WindowStyle Hidden powershell.exe -ArgumentList @('-ExecutionPolicy', 'Bypass', '-Command', $frontendCommand) | Out-Null
 
 Write-Host '[dev-start] Listo.'
 Write-Host '  Backend:  http://localhost:8080'
 Write-Host '  Frontend: http://localhost:4250'
-

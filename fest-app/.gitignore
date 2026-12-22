@@ -45,3 +45,4 @@ docker/ftp/ssl/
 auth.json
 
 /backend/config/reference.php
+/frontend/.angular/

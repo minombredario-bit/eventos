@@ -5,7 +5,7 @@
 #   OFELIA_SMTP_HOST        → host SMTP (por defecto: mailpit en dev)
 #   OFELIA_SMTP_PORT        → puerto SMTP (por defecto: 1025 en dev)
 #   OFELIA_SMTP_USER        → usuario SMTP (opcional)
-#   OFELIA_SMTP_PASSWORD    → contraseña SMTP (opcional)
+#   /run/secrets/smtp_password contiene la contraseña SMTP opcional.
 #   OFELIA_MAIL_FROM        → remitente (por defecto: ofelia@festapp.local)
 
 set -e
@@ -46,10 +46,9 @@ if [ -n "${OFELIA_SMTP_USER}" ]; then
 fi
 
 if [ -s /run/secrets/smtp_password ]; then
-    OFELIA_SMTP_PASSWORD=$(cat /run/secrets/smtp_password)
-fi
-if [ -n "${OFELIA_SMTP_PASSWORD}" ]; then
-    echo "smtp-password = ${OFELIA_SMTP_PASSWORD}" >> "${CONFIG_FILE}"
+    smtp_password=$(cat /run/secrets/smtp_password)
+    printf 'smtp-password = %s\n' "$smtp_password" >> "${CONFIG_FILE}"
+    unset smtp_password
 fi
 
 echo "" >> "${CONFIG_FILE}"

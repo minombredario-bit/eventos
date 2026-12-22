@@ -22,11 +22,11 @@ services:
             APP_ENV: prod
             APP_DEBUG: "0"
         volumes:
-            - ${FEST_SECRETS_DIR:-./secrets/prod}/vault/prod:/var/www/html/config/secrets/prod:ro
+            - ${FEST_SECRETS_DIR:?Set FEST_SECRETS_DIR for this environment}/vault/prod:/var/www/html/config/secrets/prod:ro
             - uploads_data:/var/www/html/public/uploads
             - ./storage/uploads:/legacy-uploads:ro
         extra_hosts:
-            - "db:10.96.1.248"
+            - "db:${FEST_DB_IP:?Set FEST_DB_IP for this environment}"
         networks:
             - backend
 
@@ -113,8 +113,8 @@ networks:
 
 secrets:
     jwt_private:
-        file: ${FEST_SECRETS_DIR:-./secrets/prod}/private.pem
+        file: ${FEST_SECRETS_DIR:?Set FEST_SECRETS_DIR for this environment}/private.pem
     jwt_public:
-        file: ${FEST_SECRETS_DIR:-./secrets/prod}/public.pem
+        file: ${FEST_SECRETS_DIR:?Set FEST_SECRETS_DIR for this environment}/public.pem
     smtp_password:
-        file: ${FEST_SECRETS_DIR:-./secrets/prod}/smtp_password
+        file: ${FEST_SECRETS_DIR:?Set FEST_SECRETS_DIR for this environment}/smtp_password

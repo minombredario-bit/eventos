@@ -2,6 +2,13 @@
 # Excluye ficheros innecesarios del contexto de build
 
 vendor/
+config/jwt/
+config/secrets/
+public/uploads/
+*.pem
+*.key
+*.zip
+*.log
 var/
 .git/
 .gitignore
