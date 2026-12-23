@@ -70,11 +70,11 @@ export class AdminEntidadForm {
   );
 
   protected readonly canSelectEntidad = computed(() =>
-    this.authService.hasAnyRole(['ROLE_SUPERADMIN', 'ROLE_ADMIN']),
+    this.authService.hasAnyRole(['ROLE_SUPERADMIN']),
   );
 
   protected readonly canEditTipoEntidad = computed(() =>
-    this.authService.hasAnyRole(['ROLE_SUPERADMIN', 'ROLE_ADMIN']),
+    this.authService.hasAnyRole(['ROLE_ADMIN_ENTIDAD']),
   );
 
 

@@ -2,6 +2,8 @@
 
 namespace App\Security\Voter;
 
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+
 use App\Entity\RelacionUsuario;
 use App\Entity\Usuario;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -17,6 +19,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 class PersonaFamiliarVoter extends Voter
 {
+    public function __construct(private readonly RoleHierarchyInterface $hierarchy) {}
+
     public const VIEW = 'RELACION_VIEW';
     public const EDIT = 'RELACION_EDIT';
     public const DELETE = 'RELACION_DELETE';
@@ -117,7 +121,7 @@ class PersonaFamiliarVoter extends Voter
 
     private function isAdminOfEntidad(Usuario $user, RelacionUsuario $relacion): bool
     {
-        if (!in_array('ROLE_ADMIN_ENTIDAD', $user->getRoles(), true)) {
+        if (!in_array('ROLE_ADMIN_ENTIDAD', $this->hierarchy->getReachableRoleNames($user->getRoles()), true)) {
             return false;
         }
 
@@ -132,6 +136,6 @@ class PersonaFamiliarVoter extends Voter
 
     private function isSuperadmin(Usuario $user): bool
     {
-        return in_array('ROLE_SUPERADMIN', $user->getRoles(), true);
+        return in_array('ROLE_SUPERADMIN', $this->hierarchy->getReachableRoleNames($user->getRoles()), true);
     }
 }

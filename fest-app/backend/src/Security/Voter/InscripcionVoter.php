@@ -2,6 +2,8 @@
 
 namespace App\Security\Voter;
 
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+
 use App\Entity\Inscripcion;
 use App\Entity\Usuario;
 use App\Repository\RelacionUsuarioRepository;
@@ -23,6 +25,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 class InscripcionVoter extends Voter
 {
     public function __construct(
+        private readonly RoleHierarchyInterface $hierarchy,
         private readonly RelacionUsuarioRepository $relacionUsuarioRepository,
     ) {
     }
@@ -49,8 +52,9 @@ class InscripcionVoter extends Voter
         /** @var Inscripcion $inscripcion */
         $inscripcion = $subject;
 
-        $roles = $token->getRoleNames();
-        $isAdminEntidad = in_array('ROLE_ADMIN_ENTIDAD', $roles, true);
+        $roles = $this->hierarchy->getReachableRoleNames($token->getRoleNames());
+        $isAdminEntidad = $user instanceof Usuario && $user->getEntidad() === $inscripcion->getEntidad()
+            && in_array('ROLE_ADMIN_ENTIDAD', $roles, true);
         $isSuperadmin = in_array('ROLE_SUPERADMIN', $roles, true);
 
         return match ($normalizedAttribute) {

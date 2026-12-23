@@ -48,7 +48,7 @@ class SeleccionParticipantesEventoProvider implements ProviderInterface
             throw new NotFoundHttpException('Evento no encontrado.');
         }
 
-        if ($evento->getEntidad()->getId() !== $user->getEntidad()->getId()) {
+        if (!$this->security->isGranted('ROLE_SUPERADMIN') && $evento->getEntidad()->getId() !== $user->getEntidad()->getId()) {
             throw new AccessDeniedHttpException('No tienes acceso a este evento.');
         }
 

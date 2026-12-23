@@ -235,6 +235,9 @@ final class AdminUsuarioProcessor implements ProcessorInterface
             $destino = $this->entityManager->find(Usuario::class, $id);
 
             if (!$destino instanceof Usuario) continue;
+            if ($destino->getEntidad() !== $usuario->getEntidad() && !$this->security->isGranted('ROLE_SUPERADMIN')) {
+                throw new AccessDeniedHttpException();
+            }
 
             $key = $destino->getId() . '|' . $tipo->value;
 
@@ -327,6 +330,10 @@ final class AdminUsuarioProcessor implements ProcessorInterface
 
             if (!$entidadCargo instanceof EntidadCargo) {
                 continue;
+            }
+
+            if ($entidadCargo->getEntidad() !== $usuario->getEntidad()) {
+                throw new AccessDeniedHttpException();
             }
 
             $utc = new UsuarioTemporadaCargo();
@@ -474,7 +481,11 @@ final class AdminUsuarioProcessor implements ProcessorInterface
      */
     private function applyRoles(Usuario $usuario, array $roles): void
     {
-        $allowed = ['ROLE_USER', 'ROLE_EVENTO', 'ROLE_ADMIN_ENTIDAD'];
+        $allowed = ['ROLE_USER', 'ROLE_EVENTO', 'ROLE_CONTABLE', 'ROLE_ADMIN_ENTIDAD'];
+        if ($this->security->isGranted('ROLE_SUPERADMIN')) {
+            $allowed[] = 'ROLE_ADMIN';
+            $allowed[] = 'ROLE_SUPERADMIN';
+        }
 
         $sanitized = array_values(
             array_unique(
@@ -499,7 +510,11 @@ final class AdminUsuarioProcessor implements ProcessorInterface
 
     private function assertCanEdit(Usuario $admin, Usuario $usuario): void
     {
-        if ($admin->getEntidad()->getId() !== $usuario->getEntidad()->getId()) {
+        if ($this->security->isGranted('ROLE_SUPERADMIN')) {
+            return;
+        }
+        if ($admin->getEntidad()->getId() !== $usuario->getEntidad()->getId()
+            || in_array('ROLE_SUPERADMIN', $usuario->getRoles(), true)) {
             throw new AccessDeniedHttpException();
         }
     }

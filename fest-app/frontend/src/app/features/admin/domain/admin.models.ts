@@ -110,7 +110,7 @@ export type MetodoPagoPreferida =
   | 'online'
   | 'manual';
 
-export type UserRole = 'ROLE_ADMIN_ENTIDAD' | 'ROLE_USER' | 'ROLE_EVENTO';
+export type UserRole = 'ROLE_SUPERADMIN' | 'ROLE_ADMIN' | 'ROLE_CONTABLE' | 'ROLE_ADMIN_ENTIDAD' | 'ROLE_USER' | 'ROLE_EVENTO';
 
 export interface EnumOption<T extends string = string> {
   name: string;

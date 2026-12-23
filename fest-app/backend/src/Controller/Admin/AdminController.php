@@ -229,7 +229,7 @@ class AdminController extends AbstractController
         $admin = $this->getUser();
 
         $usuarios = $this->usuarioRepository->findBy(
-            ['entidad' => $admin->getEntidad()],
+            $this->isGranted('ROLE_SUPERADMIN') ? [] : ['entidad' => $admin->getEntidad()],
             ['nombre' => 'ASC', 'apellidos' => 'ASC']
         );
 
@@ -321,7 +321,7 @@ class AdminController extends AbstractController
             return $this->json(['error' => 'Usuario no encontrado'], 404);
         }
 
-        if ($usuario->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && $usuario->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -337,7 +337,10 @@ class AdminController extends AbstractController
         /** @var Usuario $admin */
         $admin = $this->getUser();
 
-        $usuarios = $this->usuarioRepository->findPendientesByEntidad($admin->getEntidad());
+        $usuarios = $this->usuarioRepository->findBy([
+            'estadoValidacion' => \App\Enum\EstadoValidacionEnum::PENDIENTE_VALIDACION,
+            ...($this->isGranted('ROLE_SUPERADMIN') ? [] : ['entidad' => $admin->getEntidad()]),
+        ], ['createdAt' => 'DESC']);
 
         $data = array_map(fn(Usuario $user) => [
             'id' => $user->getId(),
@@ -354,7 +357,7 @@ class AdminController extends AbstractController
      * Validate a pending user.
      */
     #[Route('/usuarios/{id}/validar', name: 'api_admin_usuario_validar', methods: ['POST'])]
-    public function validarUsuario(int $id, Request $request): JsonResponse
+    public function validarUsuario(string $id, Request $request): JsonResponse
     {
         /** @var Usuario $admin */
         $admin = $this->getUser();
@@ -365,7 +368,8 @@ class AdminController extends AbstractController
         }
 
         // Verify same entity
-        if ($user->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && ($user->getEntidad() !== $admin->getEntidad()
+            || in_array('ROLE_SUPERADMIN', $user->getRoles(), true))) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -386,7 +390,7 @@ class AdminController extends AbstractController
      * Reject a pending user.
      */
     #[Route('/usuarios/{id}/rechazar', name: 'api_admin_usuario_rechazar', methods: ['POST'])]
-    public function rechazarUsuario(int $id): JsonResponse
+    public function rechazarUsuario(string $id): JsonResponse
     {
         /** @var Usuario $admin */
         $admin = $this->getUser();
@@ -397,7 +401,8 @@ class AdminController extends AbstractController
         }
 
         // Verify same entity
-        if ($user->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && ($user->getEntidad() !== $admin->getEntidad()
+            || in_array('ROLE_SUPERADMIN', $user->getRoles(), true))) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -412,7 +417,7 @@ class AdminController extends AbstractController
      * Give user census access.
      */
     #[Route('/usuarios/{id}/alta-censo', name: 'api_admin_usuario_alta_censo', methods: ['POST'])]
-    public function altaCenso(int $id): JsonResponse
+    public function altaCenso(string $id): JsonResponse
     {
         /** @var Usuario $admin */
         $admin = $this->getUser();
@@ -423,7 +428,8 @@ class AdminController extends AbstractController
         }
 
         // Verify same entity
-        if ($user->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && ($user->getEntidad() !== $admin->getEntidad()
+            || in_array('ROLE_SUPERADMIN', $user->getRoles(), true))) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -441,7 +447,7 @@ class AdminController extends AbstractController
      * Remove user from census.
      */
     #[Route('/usuarios/{id}/baja-censo', name: 'api_admin_usuario_baja_censo', methods: ['POST'])]
-    public function bajaCenso(int $id, Request $request): JsonResponse
+    public function bajaCenso(string $id, Request $request): JsonResponse
     {
         /** @var Usuario $admin */
         $admin = $this->getUser();
@@ -452,7 +458,8 @@ class AdminController extends AbstractController
         }
 
         // Verify same entity
-        if ($user->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && ($user->getEntidad() !== $admin->getEntidad()
+            || in_array('ROLE_SUPERADMIN', $user->getRoles(), true))) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -482,13 +489,13 @@ class AdminController extends AbstractController
 
         if ($eventoId) {
             $evento = $this->eventoRepository->find($eventoId);
-            if ($evento && $evento->getEntidad()->getId() === $admin->getEntidad()->getId()) {
+            if ($evento && ($this->isGranted('ROLE_SUPERADMIN') || $evento->getEntidad()->getId() === $admin->getEntidad()->getId())) {
                 $inscripciones = $this->inscripcionRepository->findByEvento($evento);
             } else {
                 return $this->json(['error' => 'Evento no encontrado'], 404);
             }
         } else {
-            $eventos = $this->eventoRepository->findAllByEntidad($admin->getEntidad());
+            $eventos = $this->eventoRepository->findBy($this->isGranted('ROLE_SUPERADMIN') ? [] : ['entidad' => $admin->getEntidad()], ['fechaEvento' => 'DESC']);
             $inscripciones = [];
             foreach ($eventos as $evento) {
                 $inscripciones = array_merge(
@@ -535,7 +542,7 @@ class AdminController extends AbstractController
             return $this->json(['error' => 'Inscripción no encontrada'], 404);
         }
 
-        if ($inscripcion->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && $inscripcion->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -605,7 +612,7 @@ class AdminController extends AbstractController
             return $this->json(['error' => 'Inscripción no encontrada'], 404);
         }
 
-        if ($inscripcion->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && $inscripcion->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -685,9 +692,10 @@ class AdminController extends AbstractController
             ->join('p.inscripcion', 'i')
             ->join('i.usuario', 'u')
             ->join('i.evento', 'e')
-            ->where('i.entidad = :entidad')
-            ->setParameter('entidad', $admin->getEntidad())
             ->orderBy('p.fecha', 'DESC');
+        if (!$this->isGranted('ROLE_SUPERADMIN')) {
+            $qb->andWhere('i.entidad = :entidad')->setParameter('entidad', $admin->getEntidad());
+        }
 
         if ($eventoId) {
             $qb->andWhere('e.id = :eventoId')->setParameter('eventoId', $eventoId);
@@ -727,7 +735,7 @@ class AdminController extends AbstractController
      * Get event registration summary.
      */
     #[Route('/eventos/{id}/reporte-resumen', name: 'api_admin_evento_reporte_resumen', methods: ['GET'])]
-    public function reporteResumen(int $id): JsonResponse
+    public function reporteResumen(string $id): JsonResponse
     {
         /** @var Usuario $admin */
         $admin = $this->getUser();
@@ -737,7 +745,7 @@ class AdminController extends AbstractController
             return $this->json(['error' => 'Evento no encontrado'], 404);
         }
 
-        if ($evento->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && $evento->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -803,7 +811,7 @@ class AdminController extends AbstractController
             return $this->json(['error' => 'Evento no encontrado'], 404);
         }
 
-        if ($evento->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
+        if (!$this->isGranted('ROLE_SUPERADMIN') && $evento->getEntidad()->getId() !== $admin->getEntidad()->getId()) {
             return $this->json(['error' => 'Acceso denegado'], 403);
         }
 
@@ -881,10 +889,11 @@ class AdminController extends AbstractController
              FROM App\Entity\InscripcionLinea l
              JOIN l.actividad a
              JOIN a.evento e
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.estado != :cancelado
                AND l.estadoLinea != :cancelada'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('cancelado', 'cancelado')
         ->setParameter('cancelada', EstadoLineaInscripcionEnum::CANCELADA)
@@ -894,10 +903,11 @@ class AdminController extends AbstractController
         $totalEventosPasados = (int) $em->createQuery(
             'SELECT COUNT(e.id)
              FROM App\Entity\Evento e
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.fechaEvento < :today
                AND e.estado != :cancelado'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('today', $today)
         ->setParameter('cancelado', 'cancelado')
@@ -908,9 +918,10 @@ class AdminController extends AbstractController
             'SELECT COUNT(DISTINCT a.id)
              FROM App\Entity\ActividadEvento a
              JOIN a.evento e
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.estado != :cancelado'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('cancelado', 'cancelado')
         ->getSingleScalarResult();
@@ -923,11 +934,12 @@ class AdminController extends AbstractController
              FROM App\Entity\InscripcionLinea l
              JOIN l.actividad a
              JOIN a.evento e
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.estado != :cancelado
                AND l.estadoLinea != :cancelada
              GROUP BY l.franjaComidaSnapshot'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('cancelado', 'cancelado')
         ->setParameter('cancelada', EstadoLineaInscripcionEnum::CANCELADA)
@@ -958,10 +970,11 @@ class AdminController extends AbstractController
              LEFT JOIN App\Entity\InscripcionLinea l
                  WITH l.actividad = a
                  AND l.estadoLinea != :cancelada
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.estado != :cancelado
              GROUP BY e.id, a.compatibilidadPersona'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('cancelada', EstadoLineaInscripcionEnum::CANCELADA)
         ->setParameter('cancelado', 'cancelado')
@@ -1020,11 +1033,12 @@ class AdminController extends AbstractController
              FROM App\Entity\InscripcionLinea l
              JOIN l.actividad a
              JOIN a.evento e
-             WHERE e.entidad = :entidad
+             WHERE (:global = 1 OR e.entidad = :entidad)
                AND e.estado != :cancelado
                AND l.estadoLinea != :cancelada
              GROUP BY a.compatibilidadPersona'
         )
+        ->setParameter('global', (int) $this->isGranted('ROLE_SUPERADMIN'))
         ->setParameter('entidad', $entidad)
         ->setParameter('cancelado', 'cancelado')
         ->setParameter('cancelada', EstadoLineaInscripcionEnum::CANCELADA)

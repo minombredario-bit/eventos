@@ -90,7 +90,7 @@ export class MobileHeader {
   protected viewSwitchRoute(): string {
     if (this.isAdminView()) return '/eventos/inicio';
     const roles = this.authService.userSignal()?.roles ?? [];
-    if (roles.includes('ROLE_CONTABLE') && !roles.includes('ROLE_ADMIN') && !roles.includes('ROLE_SUPERADMIN')) return '/admin/pagos';
+    if (roles.includes('ROLE_CONTABLE') && !roles.includes('ROLE_ADMIN_ENTIDAD')) return '/admin/pagos';
     const isFullAdmin = roles.includes('ROLE_ADMIN') || roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN');
     return isFullAdmin ? '/admin/dashboard' : '/admin/eventos';
   }

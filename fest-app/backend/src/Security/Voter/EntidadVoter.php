@@ -2,6 +2,8 @@
 
 namespace App\Security\Voter;
 
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+
 use App\Entity\Entidad;
 use App\Entity\Usuario;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -17,6 +19,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 class EntidadVoter extends Voter
 {
+    public function __construct(private readonly RoleHierarchyInterface $hierarchy) {}
+
     public const VIEW = 'ENTIDAD_VIEW';
     public const EDIT = 'ENTIDAD_EDIT';
     public const DELETE = 'ENTIDAD_DELETE';
@@ -77,7 +81,7 @@ class EntidadVoter extends Voter
         }
 
         // ROLE_ADMIN_ENTIDAD puede editar su propia entidad
-        if (in_array('ROLE_ADMIN_ENTIDAD', $user->getRoles(), true) && $user->getEntidad()?->getId() === $entidad->getId()) {
+        if (in_array('ROLE_ADMIN_ENTIDAD', $this->hierarchy->getReachableRoleNames($user->getRoles()), true) && $user->getEntidad()?->getId() === $entidad->getId()) {
             return true;
         }
 
@@ -94,6 +98,6 @@ class EntidadVoter extends Voter
 
     private function isSuperadmin(Usuario $user): bool
     {
-        return in_array('ROLE_SUPERADMIN', $user->getRoles(), true);
+        return in_array('ROLE_SUPERADMIN', $this->hierarchy->getReachableRoleNames($user->getRoles()), true);
     }
 }

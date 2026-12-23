@@ -39,6 +39,7 @@ final class SeleccionParticipantesEventoDeleteProcessor implements ProcessorInte
 
         if (
             $data->getInscritoPorUsuario()?->getId() !== $user->getId()
+            && !$this->security->isGranted('ROLE_SUPERADMIN')
             && $data->getEvento()?->getEntidad()?->getId() !== $user->getEntidad()?->getId()
         ) {
             throw new AccessDeniedHttpException('No tienes permiso para eliminar esta selección.');

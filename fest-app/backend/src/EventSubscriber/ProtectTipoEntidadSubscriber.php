@@ -34,15 +34,8 @@ final class ProtectTipoEntidadSubscriber implements EventSubscriber
             return;
         }
 
-        // Superadmin and ROLE_ADMIN are allowed to change it
-        if ($this->security->isGranted('ROLE_SUPERADMIN') || $this->security->isGranted('ROLE_ADMIN')) {
-            return;
-        }
-
-        // ROLE_ADMIN_ENTIDAD (and other roles) are forbidden to change tipoEntidad
-        if ($this->security->isGranted('ROLE_ADMIN_ENTIDAD')) {
-            throw new AccessDeniedException('You are not allowed to change tipoEntidad');
+        if (!$this->security->isGranted('ENTIDAD_EDIT', $entity)) {
+            throw new AccessDeniedException('No puedes modificar esta entidad.');
         }
     }
 }
-

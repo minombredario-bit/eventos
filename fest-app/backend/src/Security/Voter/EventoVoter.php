@@ -2,6 +2,8 @@
 
 namespace App\Security\Voter;
 
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+
 use App\Entity\Evento;
 use App\Entity\Usuario;
 use App\Enum\EstadoEventoEnum;
@@ -18,6 +20,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 class EventoVoter extends Voter
 {
+    public function __construct(private readonly RoleHierarchyInterface $hierarchy) {}
+
     public const VIEW = 'EVENTO_VIEW';
     public const EDIT = 'EVENTO_EDIT';
     public const DELETE = 'EVENTO_DELETE';
@@ -64,7 +68,15 @@ class EventoVoter extends Voter
      */
     private function canView(Evento $evento, Usuario $user): bool
     {
-        // Los eventos borrador no son visibles para nadie excepto superadmins
+        if ($this->isSuperadmin($user)) {
+            return true;
+        }
+        if ($user->getEntidad() !== $evento->getEntidad()) {
+            return false;
+        }
+        if ($this->isAdminOfEntidad($user, $evento->getEntidad()->getId())) {
+            return true;
+        }
         if ($evento->getEstado() === EstadoEventoEnum::BORRADOR) {
             return $this->isSuperadmin($user);
         }
@@ -83,11 +95,6 @@ class EventoVoter extends Voter
         ];
 
         if (in_array($evento->getEstado(), $estadosVisibles, true)) {
-            return true;
-        }
-
-        // Admins y superadmins ven todos los eventos de su entidad (que no sean borrador/invisible)
-        if ($this->isAdminOfEntidad($user, $evento->getEntidad()->getId())) {
             return true;
         }
 
@@ -147,7 +154,7 @@ class EventoVoter extends Voter
 
     private function isAdminOfEntidad(Usuario $user, string $entidadId): bool
     {
-        if (!in_array('ROLE_ADMIN_ENTIDAD', $user->getRoles(), true)) {
+        if (!in_array('ROLE_ADMIN_ENTIDAD', $this->hierarchy->getReachableRoleNames($user->getRoles()), true)) {
             return false;
         }
 
@@ -159,7 +166,7 @@ class EventoVoter extends Voter
      */
     private function isEventoManagerOfEntidad(Usuario $user, string $entidadId): bool
     {
-        if (!in_array('ROLE_EVENTO', $user->getRoles(), true)) {
+        if (!in_array('ROLE_EVENTO', $this->hierarchy->getReachableRoleNames($user->getRoles()), true)) {
             return false;
         }
 
@@ -168,7 +175,7 @@ class EventoVoter extends Voter
 
     private function isSuperadmin(Usuario $user): bool
     {
-        return in_array('ROLE_SUPERADMIN', $user->getRoles(), true);
+        return in_array('ROLE_SUPERADMIN', $this->hierarchy->getReachableRoleNames($user->getRoles()), true);
     }
 
     /**

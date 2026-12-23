@@ -1,3 +1,4 @@
+import { effectiveRoles } from './roles';
 import {Injectable, computed, signal, inject} from '@angular/core';
 import {
   AuthUser,
@@ -20,7 +21,10 @@ export class AuthStore {
   private readonly _user = signal<AuthUser | null>(null);
 
   readonly token = computed(() => this._token());
-  readonly user = computed(() => this._user());
+  readonly user = computed(() => {
+    const user = this._user();
+    return user ? { ...user, roles: effectiveRoles(user.roles ?? []) } : null;
+  });
   readonly isAuthenticated = computed(() => {
     const token = this._token();
     const user = this._user();

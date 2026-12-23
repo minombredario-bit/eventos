@@ -130,9 +130,19 @@
               <select formControlName="role" id="role">
                 <option value="ROLE_USER">{{ 'usuario.role_user' | translate }}</option>
                 <option value="ROLE_EVENTO">{{ 'usuario.role_evento' | translate }}</option>
+                <option value="ROLE_CONTABLE">{{ 'usuario.role_contable' | translate }}</option>
                 <option value="ROLE_ADMIN_ENTIDAD">{{ 'usuario.role_admin' | translate }}</option>
+                @if (superadmin) {
+                  <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                  <option value="ROLE_SUPERADMIN">Superadmin</option>
+                }
               </select>
               <label for="role">{{ 'usuario.role' | translate }}</label>
+              @if (form.controls.role.value === 'ROLE_SUPERADMIN') {
+                <small>{{ 'usuario.scope_global' | translate }}</small>
+              } @else if (form.controls.role.value === 'ROLE_ADMIN_ENTIDAD' || form.controls.role.value === 'ROLE_ADMIN') {
+                <small>{{ 'usuario.scope_entity' | translate }}</small>
+              }
             </div>
 
             <div class="chips-row">

@@ -1,3 +1,4 @@
+import { effectiveRoles } from './roles';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/core/auth/contable-guard.ts
 //
@@ -9,7 +10,6 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthStore } from './auth-store';
 
-const CONTABLE_ROLES = ['ROLE_CONTABLE', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'] as const;
 
 export const contableGuard: CanActivateFn = () => {
   const authStore = inject(AuthStore);
@@ -25,9 +25,9 @@ export const contableGuard: CanActivateFn = () => {
 
 /** Helper para usar en templates: ocultar/mostrar elementos de contabilidad */
 export function hasContableRole(roles: string[]): boolean {
-  return CONTABLE_ROLES.some(r => roles.includes(r));
+  return effectiveRoles(roles).includes('ROLE_CONTABLE');
 }
 
 export function canManagePayments(roles: string[]): boolean {
-  return roles.includes('ROLE_ADMIN') || roles.includes('ROLE_SUPERADMIN');
+  return effectiveRoles(roles).includes('ROLE_ADMIN_ENTIDAD');
 }

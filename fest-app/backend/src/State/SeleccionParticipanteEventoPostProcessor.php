@@ -54,7 +54,7 @@ final class SeleccionParticipanteEventoPostProcessor implements ProcessorInterfa
             throw new NotFoundHttpException('Evento no encontrado.');
         }
 
-        if ($evento->getEntidad()->getId() !== $user->getEntidad()->getId()) {
+        if (!$this->security->isGranted('ROLE_SUPERADMIN') && $evento->getEntidad()->getId() !== $user->getEntidad()->getId()) {
             throw new AccessDeniedHttpException('No tienes acceso a este evento.');
         }
 
@@ -82,7 +82,7 @@ final class SeleccionParticipanteEventoPostProcessor implements ProcessorInterfa
                 throw new NotFoundHttpException('Usuario no encontrado.');
             }
 
-            if ($usuario->getEntidad()->getId() !== $user->getEntidad()->getId()) {
+            if ($usuario->getEntidad()->getId() !== $evento->getEntidad()->getId()) {
                 throw new AccessDeniedHttpException('No tienes acceso a este participante.');
             }
         }

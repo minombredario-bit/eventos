@@ -67,8 +67,11 @@ final class UsuarioPatchProcessor implements ProcessorInterface
         }
 
         // Un admin de entidad puede editar usuarios de su entidad
+        if ($this->security->isGranted('ROLE_SUPERADMIN')) {
+            return true;
+        }
         if ($currentUser->getEntidad()->getId() === $usuarioAEditar->getEntidad()->getId()) {
-            return in_array('ROLE_ADMIN_ENTIDAD', $currentUser->getRoles(), true);
+            return $this->security->isGranted('ROLE_ADMIN_ENTIDAD');
         }
 
         return false;

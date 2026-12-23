@@ -31,7 +31,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new GetCollection(
             uriTemplate: '/entidad',
             controller: EntidadAdminCollectionController::class,
-            security: "is_granted('ROLE_ADMIN')"
+            security: "is_granted('ROLE_ADMIN_ENTIDAD')"
         ),
         new Get(security: "is_granted('ROLE_USER')"),
         new Get(

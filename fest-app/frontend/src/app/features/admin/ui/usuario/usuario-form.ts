@@ -374,8 +374,6 @@ export class AdminUsuarioForm {
       return;
     }
 
-    const roles: UserRole[] = [value.role];
-
     const payload: UsuarioPatch = {
       nombre: value.nombre.trim(),
       apellidos: value.apellidos.trim(),
@@ -391,7 +389,7 @@ export class AdminUsuarioForm {
       fechaNacimiento: value.fechaNacimiento,
       formaPagoPreferida: value.formaPagoPreferida,
       debeCambiarPassword: value.debeCambiarPassword,
-      roles,
+      ...(this.form.controls.role.dirty ? { roles: [value.role] } : {}),
       // FIX: usar /api/entidad_cargos/ directamente en lugar de buildCargoIris
       cargos: this.cargosSeleccionados().map((id) => `/api/entidad_cargos/${id}`),
       relacionUsuarios: this.usuariosRelacionadosSeleccionados().map((item) => ({
@@ -479,8 +477,13 @@ export class AdminUsuarioForm {
     return value.includes('T') ? value.split('T')[0] : value;
   }
 
+  protected readonly superadmin = this.authService.hasAnyRole(['ROLE_SUPERADMIN']);
+
   private parseRole(roles: string[] | null | undefined): UserRole {
     const normalized = new Set((roles ?? []).map((r) => r?.trim()));
+    if (normalized.has('ROLE_SUPERADMIN')) return 'ROLE_SUPERADMIN';
+    if (normalized.has('ROLE_ADMIN')) return 'ROLE_ADMIN';
+    if (normalized.has('ROLE_CONTABLE') && !normalized.has('ROLE_ADMIN_ENTIDAD')) return 'ROLE_CONTABLE';
     if (normalized.has('ROLE_ADMIN_ENTIDAD')) return 'ROLE_ADMIN_ENTIDAD';
     if (normalized.has('ROLE_EVENTO'))        return 'ROLE_EVENTO';
     return 'ROLE_USER';

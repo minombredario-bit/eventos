@@ -48,7 +48,7 @@ class EventoController extends AbstractController
             return $this->json(['error' => 'Evento no encontrado'], 404);
         }
 
-        if ($evento->getEntidad()->getId() !== $loggedUser->getEntidad()->getId()) {
+        if ($evento->getEntidad()->getId() !== $loggedUser->getEntidad()->getId() && !$this->isGranted('ROLE_SUPERADMIN')) {
             return $this->json(['error' => 'No tienes acceso a este evento'], 403);
         }
 

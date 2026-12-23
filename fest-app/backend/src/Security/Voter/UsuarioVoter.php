@@ -2,6 +2,8 @@
 
 namespace App\Security\Voter;
 
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+
 use App\Entity\Usuario;
 use App\Enum\TipoPersonaEnum;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -17,6 +19,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 class UsuarioVoter extends Voter
 {
+    public function __construct(private readonly RoleHierarchyInterface $hierarchy) {}
+
     public const VIEW = 'USUARIO_VIEW';
     public const EDIT = 'USUARIO_EDIT';
     public const DELETE = 'USUARIO_DELETE';
@@ -104,6 +108,9 @@ class UsuarioVoter extends Voter
         if ($this->isSuperadmin($user)) {
             return true;
         }
+        if ($this->isSuperadmin($targetUser)) {
+            return false;
+        }
 
         if ($this->isAdminOfSameEntidad($user, $targetUser)) {
             return true;
@@ -131,12 +138,12 @@ class UsuarioVoter extends Voter
 
     private function isSuperadmin(Usuario $user): bool
     {
-        return in_array('ROLE_SUPERADMIN', $user->getRoles(), true);
+        return in_array('ROLE_SUPERADMIN', $this->hierarchy->getReachableRoleNames($user->getRoles()), true);
     }
 
     private function isAdminOfSameEntidad(Usuario $user, Usuario $targetUser): bool
     {
-        if (!in_array('ROLE_ADMIN_ENTIDAD', $user->getRoles(), true)) {
+        if (!in_array('ROLE_ADMIN_ENTIDAD', $this->hierarchy->getReachableRoleNames($user->getRoles()), true)) {
             return false;
         }
 

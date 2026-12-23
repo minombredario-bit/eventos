@@ -45,7 +45,9 @@ final class EventoWriteProcessor implements ProcessorInterface
 
         $snapshot = !$isNew ? $this->snapshotFecha($data) : null;
 
-        $data->setEntidad($user->getEntidad());
+        if ($isNew) {
+            $data->setEntidad($user->getEntidad());
+        }
         $this->syncSlug($data, $operation);
         $this->syncActividades($data);
 
