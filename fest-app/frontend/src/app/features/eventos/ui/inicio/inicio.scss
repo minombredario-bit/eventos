@@ -141,6 +141,8 @@
 }
 
 .selected-day h2 { margin: 0; }
+app-casal[hidden] { display: none; }
+.grid button.casal { box-shadow: inset 0 -4px #d97706; }
 
 .selected-header {
   display: flex;

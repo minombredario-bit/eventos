@@ -1,0 +1,57 @@
+<h3>Casal · Uso privado</h3>
+@if (loading()) {
+  <p>Consultando reservas…</p>
+} @else {
+  @for (r of delDia(); track r.id) {
+    <ng-container *ngTemplateOutlet="reserva; context: { $implicit: r }" />
+  }
+  @if (pendientes().length) {
+    <details>
+      <summary>Solicitudes pendientes en otras fechas ({{ pendientes().length }})</summary>
+      @for (r of pendientes(); track r.id) {
+        <ng-container *ngTemplateOutlet="reserva; context: { $implicit: r }" />
+      }
+    </details>
+  }
+  <ng-template #reserva let-r>
+    <article>
+      @if (r.fecha !== fecha()) {
+        <strong>{{ r.fecha | date:'dd/MM/yyyy' }}</strong>
+      }
+      <strong>{{ r.inicio }} – {{ r.fin }} · {{ r.estado === 'aprobada' ? 'Casal reservado' : 'Solicitud ' + r.estado }}</strong>
+      @if (r.entidad) { <strong>{{ r.entidad }}</strong> }
+      @if (r.propia) {
+        <p>Tu solicitud</p>
+      } @else if (r.solicitante) {
+        <p>{{ r.solicitante }}</p>
+      }
+      @if ((admin() || r.propia) && (r.estado === 'pendiente' || r.estado === 'aprobada')) {
+        <div class="acciones">
+          @if (admin() && r.estado === 'pendiente') {
+            <button [disabled]="updating()" (click)="resolver(r.id, 'aprobar')">Aprobar</button>
+            <button [disabled]="updating()" (click)="resolver(r.id, 'rechazar')">Rechazar</button>
+          }
+          @if (r.propia || r.estado === 'aprobada') {
+            <button [disabled]="updating()" (click)="resolver(r.id, 'cancelar')">Cancelar reserva</button>
+          }
+        </div>
+      }
+    </article>
+  </ng-template>
+  <details>
+    <summary>Solicitar reserva del casal</summary>
+    <p>Para eventos privados sin actividades ni inscripciones. La entidad debe aprobar la solicitud. Horario peninsular del mismo día.</p>
+    <form [formGroup]="form" (ngSubmit)="solicitar()">
+      <label>Desde<input type="time" formControlName="inicio" required></label>
+      <label>Hasta<input type="time" formControlName="fin" required></label>
+      <button [disabled]="updating() || form.invalid">{{ updating() ? 'Guardando…' : 'Enviar solicitud' }}</button>
+    </form>
+  </details>
+}
+@if (errorMessage()) {
+  <p role="alert">{{ errorMessage() }}</p>
+  <button (click)="cargar()" [disabled]="loading()">Actualizar reservas</button>
+}
+@if (successMessage()) {
+  <p role="status">{{ successMessage() }}</p>
+}

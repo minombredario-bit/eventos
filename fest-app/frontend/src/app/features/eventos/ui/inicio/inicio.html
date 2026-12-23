@@ -19,16 +19,19 @@
     >
       <header class="selected-header">
         <h2>{{ selectedDateLabel() }}</h2>
-        <span class="day-state" [class]="'day-state ' + selectedDayState()">{{ dayStateLabel(selectedDayState()) }}</span>
+        @if (selectedDayEvents().length || !fechasCasal().includes(selectedDateKey())) {
+          <span class="day-state" [class]="'day-state ' + selectedDayState()">{{ dayStateLabel(selectedDayState()) }}</span>
+        }
       </header>
 
       @if (selectedDayEvents().length) {
         @for (event of selectedDayEvents(); track event.id) {
           <app-event-card [event]="event" />
         }
-      } @else {
+      } @else if (!fechasCasal().includes(selectedDateKey())) {
         <p class="empty-copy">No hay eventos para esta fecha.</p>
       }
+      <app-casal [hidden]="selectedDateKey() < hoy" [fecha]="selectedDateKey()" (fechas)="fechasCasal.set($event)" />
     </article>
 
     <article class="panel calendar" aria-label="Calendario de eventos">
@@ -51,6 +54,8 @@
             [attr.aria-pressed]="isSelected(cell.key)"
             [class.outside]="!cell.isCurrentMonth"
             [class.has-event]="cell.hasEvents"
+            [class.casal]="fechasCasal().includes(cell.key)"
+            [attr.aria-label]="(cell.date | date:'dd/MM/yyyy') + (fechasCasal().includes(cell.key) ? ', reserva o solicitud del casal' : '')"
             [class.selected]="isSelected(cell.key)"
             (click)="pickDate(cell)"
           >
@@ -59,6 +64,9 @@
           </button>
         }
       </div>
+      @if (fechasCasal().length) {
+        <p class="supporting-copy">La línea naranja indica una reserva o solicitud del casal.</p>
+      }
     </article>
 
     <article class="panel upcoming">

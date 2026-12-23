@@ -10,6 +10,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Casal } from './casal';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
@@ -26,7 +27,7 @@ const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 @Component({
   selector: 'app-inicio',
   standalone: true,
-  imports: [MobileHeader, EventCard, DatePipe],
+  imports: [MobileHeader, EventCard, DatePipe, Casal],
   templateUrl: './inicio.html',
   styleUrl: './inicio.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +51,8 @@ export class Inicio implements OnInit {
   );
 
   protected readonly selectedDateKey = signal(formatDateKey(this.today));
+  protected readonly fechasCasal = signal<string[]>([]);
+  protected readonly hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(this.today);
 
   @ViewChild('selectedDayPanel')
   private selectedDayPanel?: ElementRef<HTMLElement>;
