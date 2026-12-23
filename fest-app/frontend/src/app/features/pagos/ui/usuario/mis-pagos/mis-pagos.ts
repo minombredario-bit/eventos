@@ -12,12 +12,13 @@ import {
   inject, signal, computed,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { finalize, Subscription } from 'rxjs';
 import { PaymentListStatus } from '../../shared/payment-list-status';
 import {
   PAYMENT_PAGE_SIZE,
-  PaymentStatusFilter, PaymentsPage,
+  PaymentStatusFilter, PaymentsPage, PaymentType,
   PAYMENT_TYPE_LABEL,
 } from '../../../domain/payment.models';
 import {PaymentService} from '../../../data/payment.api';
@@ -25,7 +26,7 @@ import {PaymentService} from '../../../data/payment.api';
 @Component({
   selector: 'app-mis-pagos',
   standalone: true,
-  imports: [PaymentStatusFilterComponent, PaymentPagination, MobileHeader, DatePipe, PaymentListStatus],
+  imports: [FormsModule, PaymentStatusFilterComponent, PaymentPagination, MobileHeader, DatePipe, PaymentListStatus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mis-pagos.html',
   styleUrls: ['./mis-pagos.scss'],
@@ -63,16 +64,39 @@ export class MisPagos {
   readonly PAYMENT_TYPE_LABEL   = PAYMENT_TYPE_LABEL;
 
   filterStatus: PaymentStatusFilter | '' = '';
+  readonly typeOptions = Object.values(PaymentType);
+  filterType: PaymentType | '' = '';
+  filterDateFrom = '';
+  filterDateTo = '';
+
+  get hasFilters(): boolean {
+    return !!(this.filterStatus || this.filterType || this.filterDateFrom || this.filterDateTo);
+  }
+
+  resetFilters(): void {
+    this.filterStatus = this.filterType = this.filterDateFrom = this.filterDateTo = '';
+    this.loadPage(1);
+  }
+
   private currentRequest?: Subscription;
 
   constructor() { this.loadPage(1); }
 
   loadPage(p: number): void {
     this.currentRequest?.unsubscribe();
+    if (this.filterDateFrom && this.filterDateTo && this.filterDateFrom > this.filterDateTo) {
+      this.errorMessage.set('La fecha inicial debe ser anterior o igual a la fecha final.');
+      return;
+    }
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.currentRequest = this.paymentService.getMyPayments(p, PAYMENT_PAGE_SIZE, this.filterStatus || undefined)
+    this.currentRequest = this.paymentService.getMyPayments(p, PAYMENT_PAGE_SIZE, {
+      status: this.filterStatus || undefined,
+      type: this.filterType || undefined,
+      dateFrom: this.filterDateFrom || undefined,
+      dateTo: this.filterDateTo || undefined,
+    })
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),

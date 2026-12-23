@@ -39,8 +39,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Seguridad:
  *   - ROLE_CONTABLE : GET (listado, detalle, status, resumen, export)
  *   - ROLE_CONTABLE : POST retry (reintento cobro)
- *   - ROLE_ADMIN    : POST refund (reembolso)
- *   - ROLE_ADMIN    : POST cancel-subscription
+ *   - ROLE_ADMIN_ENTIDAD    : POST refund (reembolso)
+ *   - ROLE_ADMIN_ENTIDAD    : POST cancel-subscription
  *
  * El guard de Symfony valida en cada endpoint. El frontend también aplica
  * el contableGuard, pero la fuente de verdad es siempre el backend.
@@ -48,6 +48,23 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/admin/payments', name: 'api_admin_payment_')]
 final class PaymentAdminController extends AbstractController
 {
+    private function entidadScope(): ?\App\Entity\Entidad
+    {
+        if ($this->security->isGranted('ROLE_SUPERADMIN')) {
+            return null;
+        }
+
+        return $this->security->getUser()?->getEntidad()
+            ?? throw $this->createAccessDeniedException('El usuario no tiene entidad asignada.');
+    }
+
+    private function canAccessOwner(\App\Entity\Usuario $owner): bool
+    {
+        $scope = $this->entidadScope();
+
+        return $scope === null || $scope === $owner->getEntidad();
+    }
+
     public function __construct(
         private readonly PaymentRepository        $paymentRepository,
         private readonly SubscriptionRepository   $subscriptionRepository,
@@ -73,7 +90,7 @@ final class PaymentAdminController extends AbstractController
         $itemsPerPage = min(100, max(1, (int) $request->query->get('itemsPerPage', 30)));
 
         $filters = [
-            'entidad' => $this->security->getUser()->getEntidad(),
+            'entidad' => $this->entidadScope(),
             'search' => trim($request->query->getString('search')),
         ] + array_filter([
             'userId'         => $request->query->get('user'),
@@ -117,11 +134,10 @@ final class PaymentAdminController extends AbstractController
     {
         $payment = $this->paymentRepository->find($id);
 
-        if ($payment === null || $payment->getUsuario()->getEntidad() !== $this->security->getUser()->getEntidad()) {
+        if ($payment === null || !$this->canAccessOwner($payment->getUsuario())) {
             return $this->json(['error' => 'Pago no encontrado'], Response::HTTP_NOT_FOUND);
         }
 
-        // Solo ROLE_ADMIN ve la respuesta raw de Redsys (datos sensibles de auditoría)
 
         return $this->json(PaymentDetailDTO::fromEntity($payment, false));
     }
@@ -132,15 +148,15 @@ final class PaymentAdminController extends AbstractController
      * POST /api/admin/payments/{id}/refund
      * Body: { "amountCents": 1500, "expectedRefundedCents": 0 }
      *
-     * Solo ROLE_ADMIN puede reembolsar.
+     * Solo ROLE_ADMIN_ENTIDAD puede reembolsar.
      */
     #[Route('/{id}/refund', name: 'refund', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('ROLE_ADMIN_ENTIDAD')]
     public function refund(string $id, Request $request): JsonResponse
     {
         $payment = $this->paymentRepository->find($id);
 
-        if ($payment === null || $payment->getUsuario()->getEntidad() !== $this->security->getUser()->getEntidad()) {
+        if ($payment === null || !$this->canAccessOwner($payment->getUsuario())) {
             return $this->json(['error' => 'Pago no encontrado'], Response::HTTP_NOT_FOUND);
         }
 
@@ -204,7 +220,7 @@ final class PaymentAdminController extends AbstractController
     {
         $payment = $this->paymentRepository->find($id);
 
-        if ($payment === null || $payment->getUsuario()->getEntidad() !== $this->security->getUser()->getEntidad()) {
+        if ($payment === null || !$this->canAccessOwner($payment->getUsuario())) {
             return $this->json(['error' => 'Pago no encontrado'], Response::HTTP_NOT_FOUND);
         }
 
@@ -260,9 +276,11 @@ final class PaymentAdminController extends AbstractController
         $limit = min(100, max(1, $request->query->getInt('itemsPerPage', 30)));
         $query = $this->subscriptionRepository->createQueryBuilder('s')
             ->join('s.usuario', 'u')
-            ->where('u.entidad = :entidad AND s.status = :status')
-            ->setParameter('entidad', $this->security->getUser()->getEntidad())
+            ->where('s.status = :status')
             ->setParameter('status', SubscriptionStatus::Unpaid);
+        if ($entidad = $this->entidadScope()) {
+            $query->andWhere('u.entidad = :entidad')->setParameter('entidad', $entidad);
+        }
         PaymentMemberSearch::apply($query, $request->query->getString('search'));
         $total = (int) (clone $query)->select('COUNT(s.id)')->getQuery()->getSingleScalarResult();
         $items = $query->addSelect('u')->orderBy('s.createdAt', 'DESC')->addOrderBy('s.id', 'DESC')
@@ -299,15 +317,15 @@ final class PaymentAdminController extends AbstractController
      * POST /api/admin/payments/subscription/{id}/cancel
      * Body: { "reason": "..." }
      *
-     * Solo ROLE_ADMIN puede cancelar suscripciones.
+     * Solo ROLE_ADMIN_ENTIDAD puede cancelar suscripciones.
      */
     #[Route('/subscription/{id}/cancel', name: 'subscription_cancel', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('ROLE_ADMIN_ENTIDAD')]
     public function cancelSubscription(string $id, Request $request): JsonResponse
     {
         $subscription = $this->subscriptionRepository->find($id);
 
-        if ($subscription === null || $subscription->getUsuario()->getEntidad() !== $this->security->getUser()->getEntidad()) {
+        if ($subscription === null || !$this->canAccessOwner($subscription->getUsuario())) {
             return $this->json(['error' => 'Suscripción no encontrada'], Response::HTTP_NOT_FOUND);
         }
 
@@ -346,7 +364,7 @@ final class PaymentAdminController extends AbstractController
         $dateFrom = $request->query->get('dateFrom', date('Y-m-01'));
         $dateTo   = $request->query->get('dateTo',   date('Y-m-d'));
 
-        $raw = $this->paymentRepository->getSummaryByPeriod($dateFrom, $dateTo, $this->security->getUser()->getEntidad());
+        $raw = $this->paymentRepository->getSummaryByPeriod($dateFrom, $dateTo, $this->entidadScope());
         $dto = EconomicSummaryDTO::fromRaw($raw, $dateFrom, $dateTo);
 
         return $this->json($dto);
@@ -359,7 +377,7 @@ final class PaymentAdminController extends AbstractController
      *
      * Accesible para:
      *   - El propio usuario (solo sus pagos)
-     *   - ROLE_CONTABLE / ROLE_ADMIN (cualquier pago)
+     *   - ROLE_CONTABLE / ROLE_ADMIN_ENTIDAD (cualquier pago)
      *
      * Este endpoint debe estar en PaymentApiController para usuarios normales.
      * Aquí incluimos la versión para admin (sin restricción de usuario).
@@ -370,7 +388,7 @@ final class PaymentAdminController extends AbstractController
     {
         $payment = $this->paymentRepository->find($id);
 
-        if ($payment === null || $payment->getUsuario()->getEntidad() !== $this->security->getUser()->getEntidad()) {
+        if ($payment === null || !$this->canAccessOwner($payment->getUsuario())) {
             return $this->json(['error' => 'Pago no encontrado'], Response::HTTP_NOT_FOUND);
         }
 
@@ -390,7 +408,7 @@ final class PaymentAdminController extends AbstractController
     public function export(Request $request): StreamedResponse
     {
         $filters = [
-            'entidad' => $this->security->getUser()->getEntidad(),
+            'entidad' => $this->entidadScope(),
             'search' => trim($request->query->getString('search')),
         ] + array_filter([
             'status'   => $request->query->get('status'),

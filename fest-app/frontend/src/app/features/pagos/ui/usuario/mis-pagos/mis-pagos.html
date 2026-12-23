@@ -4,7 +4,27 @@
   <div class="content">
     <div class="panel filters-panel">
       <app-payment-status-filter [value]="filterStatus" (valueChange)="filterStatus = $event; loadPage(1)" />
-      <button type="button" class="btn" [disabled]="!filterStatus" (click)="filterStatus = ''; loadPage(1)">Limpiar</button>
+      <div class="filter-group">
+        <label class="filter-label" for="filterType">Tipo</label>
+        <select id="filterType" class="filter-select" [(ngModel)]="filterType" (change)="loadPage(1)">
+          <option value="">Todos los tipos</option>
+          @for (t of typeOptions; track t) {
+            <option [value]="t">{{ PAYMENT_TYPE_LABEL[t] }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="filterDateFrom">Desde</label>
+        <input id="filterDateFrom" type="date" class="filter-input" [(ngModel)]="filterDateFrom" (change)="loadPage(1)">
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="filterDateTo">Hasta</label>
+        <input id="filterDateTo" type="date" class="filter-input" [(ngModel)]="filterDateTo" (change)="loadPage(1)">
+      </div>
+
+      <button type="button" class="btn" [disabled]="!hasFilters" (click)="resetFilters()">Limpiar</button>
     </div>
 
     @if (loading()) {
@@ -14,7 +34,7 @@
       <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
 
     } @else if (payments().length === 0) {
-      <div class="panel empty-state">{{ filterStatus ? 'No tienes pagos con este estado.' : 'No tienes pagos registrados.' }}</div>
+      <div class="panel empty-state">{{ hasFilters ? 'No tienes pagos con los filtros seleccionados.' : 'No tienes pagos registrados.' }}</div>
 
     } @else {
       <article class="panel list-panel">

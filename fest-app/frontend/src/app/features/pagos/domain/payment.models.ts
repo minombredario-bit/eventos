@@ -238,16 +238,19 @@ export interface SubscriptionsPage {
 
 export type PaymentStatusFilter = PaymentStatus | 'refunded_full' | 'refunded_partial';
 
-export interface AdminPaymentFilters {
+export interface PaymentFilters {
+  status?:        PaymentStatusFilter;
+  type?:          PaymentType;
+  dateFrom?:      string;
+  dateTo?:        string;
+}
+
+export interface AdminPaymentFilters extends PaymentFilters {
   search?:        string;
   userId?:        string;
   inscripcionId?: string;
   subscriptionId?: string;
-  status?:        PaymentStatusFilter;
-  type?:          PaymentType;
   method?:        PaymentMethod;
-  dateFrom?:      string;
-  dateTo?:        string;
   amountMin?:     number;
   amountMax?:     number;
   page?:          number;

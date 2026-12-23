@@ -6,7 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { Subject } from 'rxjs';
 import { PaymentResult } from '../ui/usuario/payment-result/payment-result';
 import { PaymentStatusService } from './payment-status.service';
-import { PaymentStatus, PaymentStatusResponse } from '../domain/payment.models';
+import { PaymentStatus, PaymentStatusResponse, PaymentType } from '../domain/payment.models';
 import { AdminPaymentService } from './admin-payment.service';
 import { PaymentService } from './payment.api';
 import { CheckoutActividad } from '../ui/usuario/checkout-actividad/checkout-actividad';
@@ -30,9 +30,23 @@ describe('Payments API', () => {
 
   afterEach(() => http.verify());
 
+  it('combines type and both dates with the personal refund filter', () => {
+    const filters = {
+      type: PaymentType.ActivityPayment, status: 'refunded_partial' as const,
+      dateFrom: '2026-12-01', dateTo: '2026-12-23',
+    };
+    TestBed.inject(PaymentService).getMyPayments(1, 10, filters).subscribe();
+    const req = http.expectOne(r => r.url === '/api/payments/my');
+    for (const [key, value] of Object.entries(filters)) {
+      expect(req.request.params.get(key)).toBe(value);
+    }
+    expect(req.request.params.has('user')).toBeFalse();
+    req.flush({ 'hydra:member': [], 'hydra:totalItems': 0 });
+  });
+
   for (const status of ['refunded_full', 'refunded_partial'] as const) {
     it(`keeps ${status} when paging through personal payments`, () => {
-      TestBed.inject(PaymentService).getMyPayments(2, 10, status).subscribe();
+      TestBed.inject(PaymentService).getMyPayments(2, 10, { status }).subscribe();
       const req = http.expectOne(r => r.url === '/api/payments/my');
       expect(req.request.params.get('status')).toBe(status);
       expect(req.request.params.get('page')).toBe('2');

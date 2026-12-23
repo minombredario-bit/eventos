@@ -3,11 +3,22 @@
 @use '../../../../../../styles/admin/list-table';
 
 .filters-panel {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: flex-end;
-  flex-wrap: wrap;
   gap: 0.75rem;
-  app-payment-status-filter { flex: 1 1 13rem; min-width: 0; }
+  app-payment-status-filter, .filter-group:first-of-type, .btn { grid-column: 1 / -1; }
+  input { min-width: 0; }
+
+  @media (min-width: 640px) {
+    app-payment-status-filter, .filter-group:first-of-type { grid-column: auto; }
+    .btn { justify-self: end; }
+  }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: 1.2fr 1.2fr 1fr 1fr auto;
+    .btn { grid-column: auto; }
+  }
   .btn:disabled { opacity: 0.55; cursor: default; }
 }
 

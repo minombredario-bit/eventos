@@ -8,7 +8,7 @@ import { map, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { parsePaginatedCollection } from '../../../core/utils/collection-utils';
 import {
-  PAYMENT_PAGE_SIZE, PaymentStatusFilter,
+  PAYMENT_PAGE_SIZE, PaymentFilters,
   ActivityPaymentResponse,
   PaymentsPage,
   PaymentSummary,
@@ -43,11 +43,14 @@ export class PaymentService {
     );
   }
 
-  getMyPayments(page = 1, itemsPerPage = PAYMENT_PAGE_SIZE, status?: PaymentStatusFilter): Observable<PaymentsPage> {
+  getMyPayments(page = 1, itemsPerPage = PAYMENT_PAGE_SIZE, filters: PaymentFilters = {}): Observable<PaymentsPage> {
     let params = new HttpParams()
       .set('page', page)
       .set('itemsPerPage', itemsPerPage);
-    if (status) params = params.set('status', status);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.type) params = params.set('type', filters.type);
+    if (filters.dateFrom) params = params.set('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params = params.set('dateTo', filters.dateTo);
 
     return this.http.get<unknown>(`${this.base}/my`, { params }).pipe(
       map(response => {

@@ -7,6 +7,8 @@ namespace App\Repository;
 use App\Entity\Payment;
 use App\Entity\Usuario;
 use App\Enum\PaymentStatus;
+use App\Enum\PaymentType;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -70,20 +72,46 @@ class PaymentRepository extends ServiceEntityRepository
      *
      * @return array{0: Payment[], 1: int}
      */
-    public function findByUsuario(Usuario $usuario, int $page = 1, int $itemsPerPage = 20, string $status = ''): array
-    {
+    public function findByUsuario(
+        Usuario $usuario,
+        int $page = 1,
+        int $itemsPerPage = 20,
+        array $filters = [],
+    ): array {
         $qb = $this->createQueryBuilder('p')
             ->andWhere('p.usuario = :usuario')
             ->setParameter('usuario', $usuario)
             ->orderBy('p.createdAt', 'DESC')
             ->addOrderBy('p.id', 'DESC');
-        $this->applyStatusFilter($qb, $status);
+        $this->applyPaymentFilters($qb, $filters);
 
         return $this->paginate($qb, $page, $itemsPerPage);
     }
 
-    private function applyStatusFilter(QueryBuilder $qb, string $status): void
+    /** @param array<string, mixed> $filters */
+    private function applyPaymentFilters(QueryBuilder $qb, array $filters): void
     {
+        if (!empty($filters['type'])) {
+            $qb->andWhere('p.type = :type')->setParameter('type', PaymentType::tryFrom($filters['type'])
+                ?? throw new BadRequestHttpException('Tipo de pago no válido'));
+        }
+        foreach (['dateFrom', 'dateTo'] as $key) {
+            if (empty($filters[$key])) {
+                continue;
+            }
+
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$key]);
+            if (!$date || $date->format('Y-m-d') !== $filters[$key]) {
+                throw new BadRequestHttpException('Fecha de pago no válida');
+            }
+            if ($key === 'dateFrom') {
+                $qb->andWhere('p.createdAt >= :dateFrom')->setParameter('dateFrom', $date);
+            } else {
+                $qb->andWhere('p.createdAt < :dateTo')->setParameter('dateTo', $date->modify('+1 day'));
+            }
+        }
+
+        $status = $filters['status'] ?? '';
         if ($status === '') {
             return;
         }
@@ -96,7 +124,7 @@ class PaymentRepository extends ServiceEntityRepository
                     : 'p.refundedAmountCents < p.amountCents');
         } else {
             $qb->andWhere('p.status = :status')->setParameter('status', PaymentStatus::fromApi($status)
-                ?? throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Estado no válido'));
+                ?? throw new BadRequestHttpException('Estado no válido'));
         }
     }
 
@@ -131,7 +159,7 @@ class PaymentRepository extends ServiceEntityRepository
     /**
      * @return array{byStatus: array<string, array{count:int,total:int}>, byType: array<string, array{count:int,total:int}>}
      */
-    public function getSummaryByPeriod(string $dateFrom, string $dateTo, \App\Entity\Entidad $entidad): array
+    public function getSummaryByPeriod(string $dateFrom, string $dateTo, ?\App\Entity\Entidad $entidad): array
     {
         $from = new \DateTimeImmutable($dateFrom . ' 00:00:00');
         $to = new \DateTimeImmutable($dateTo . ' 23:59:59');
@@ -139,7 +167,8 @@ class PaymentRepository extends ServiceEntityRepository
         $rowsByStatus = $this->createQueryBuilder('p')
             ->select('p.status AS status, COUNT(p.id) AS countPayments, COALESCE(SUM(p.amountCents), 0) AS totalAmount, COALESCE(SUM(p.refundedAmountCents), 0) AS refunded')
             ->join('p.usuario', 'owner')
-            ->andWhere('owner.entidad = :entidad')->setParameter('entidad', $entidad)
+            ->andWhere('(:global = 1 OR owner.entidad = :entidad)')
+            ->setParameter('global', (int) ($entidad === null))->setParameter('entidad', $entidad)
             ->andWhere('p.createdAt BETWEEN :from AND :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -150,7 +179,8 @@ class PaymentRepository extends ServiceEntityRepository
         $rowsByType = $this->createQueryBuilder('p')
             ->select('p.type AS type, COUNT(p.id) AS countPayments, COALESCE(SUM(p.amountCents), 0) AS totalAmount')
             ->join('p.usuario', 'owner')
-            ->andWhere('owner.entidad = :entidad')->setParameter('entidad', $entidad)
+            ->andWhere('(:global = 1 OR owner.entidad = :entidad)')
+            ->setParameter('global', (int) ($entidad === null))->setParameter('entidad', $entidad)
             ->andWhere('p.createdAt BETWEEN :from AND :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -188,8 +218,13 @@ class PaymentRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('p')
             ->leftJoin('p.usuario', 'u')->addSelect('u')
             ->leftJoin('p.subscription', 's')->addSelect('s')
-            ->leftJoin('p.inscripcion', 'i')->addSelect('i')
-            ->andWhere('u.entidad = :entidad')->setParameter('entidad', $filters['entidad']);
+            ->leftJoin('p.inscripcion', 'i')->addSelect('i');
+        if (!array_key_exists('entidad', $filters)) {
+            throw new \InvalidArgumentException('Falta el ámbito de entidad');
+        }
+        if ($filters['entidad'] !== null) {
+            $qb->andWhere('u.entidad = :entidad')->setParameter('entidad', $filters['entidad']);
+        }
 
         PaymentMemberSearch::apply($qb, $filters['search'] ?? '');
         if (!empty($filters['userId'])) {
@@ -201,18 +236,9 @@ class PaymentRepository extends ServiceEntityRepository
         if (!empty($filters['inscripcionId'])) {
             $qb->andWhere('i.id = :inscripcionId')->setParameter('inscripcionId', $filters['inscripcionId']);
         }
-        $this->applyStatusFilter($qb, (string) ($filters['status'] ?? ''));
-        if (!empty($filters['type'])) {
-            $qb->andWhere('p.type = :type')->setParameter('type', \App\Enum\PaymentType::from((string) $filters['type']));
-        }
+        $this->applyPaymentFilters($qb, $filters);
         if (!empty($filters['method'])) {
             $qb->andWhere('p.method = :method')->setParameter('method', \App\Enum\PaymentMethod::from((string) $filters['method']));
-        }
-        if (!empty($filters['dateFrom'])) {
-            $qb->andWhere('p.createdAt >= :dateFrom')->setParameter('dateFrom', new \DateTimeImmutable($filters['dateFrom'] . ' 00:00:00'));
-        }
-        if (!empty($filters['dateTo'])) {
-            $qb->andWhere('p.createdAt <= :dateTo')->setParameter('dateTo', new \DateTimeImmutable($filters['dateTo'] . ' 23:59:59'));
         }
         if ($filters['amountMin'] ?? null) {
             $qb->andWhere('p.amountCents >= :amountMin')->setParameter('amountMin', (int) round(((float) $filters['amountMin']) * 100));
