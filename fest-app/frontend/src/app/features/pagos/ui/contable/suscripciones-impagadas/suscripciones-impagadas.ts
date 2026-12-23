@@ -1,3 +1,5 @@
+import { PaymentPagination } from '../../shared/payment-pagination';
+import { FinancePage } from '../finance-page';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/contable/suscripciones-impagadas/suscripciones-impagadas.ts
 // ═══════════════════════════════════════════════════════════════════
@@ -8,7 +10,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
-import { finalize } from 'rxjs';
+import { finalize, Subscription as RxSubscription, timer } from 'rxjs';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { canManagePayments } from '../../../../../core/auth/contable-guard';
 import { AuthStore } from '../../../../../core/auth/auth-store';
@@ -16,6 +19,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 import { ConfirmModal } from '../../../../shared/components/confirm-modal/confirm-modal';
 import { PaymentStatusBadge } from '../../shared/shared-components';
 import {
+  PAYMENT_PAGE_SIZE,
   Subscription, SubscriptionsPage, PaymentStatus, SubscriptionStatus,
   SUBSCRIPTION_STATUS_LABEL,
 } from '../../../domain/payment.models';
@@ -24,7 +28,7 @@ import { AdminPaymentService } from '../../../data/admin-payment.service';
 @Component({
   selector: 'app-suscripciones-impagadas',
   standalone: true,
-  imports: [DatePipe, ConfirmModal, PaymentStatusBadge],
+  imports: [FormsModule, PaymentPagination, FinancePage, DatePipe, ConfirmModal, PaymentStatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './suscripciones-impagadas.html',
   styleUrls: ['./suscripciones-impagadas.scss'],
@@ -42,9 +46,9 @@ export class SuscripcionesImpagadas {
   readonly actionLoadingId = signal<string | null>(null);
   readonly cancelTarget   = signal<Subscription | null>(null);
 
-  private readonly page = signal<SubscriptionsPage>({
+  protected readonly page = signal<SubscriptionsPage>({
     items: [], totalItems: 0, totalPages: 0,
-    page: 1, itemsPerPage: 30, hasNext: false, hasPrevious: false,
+    page: 1, itemsPerPage: PAYMENT_PAGE_SIZE, hasNext: false, hasPrevious: false,
   });
 
   readonly subscriptions = computed(() => this.page().items);
@@ -59,11 +63,27 @@ export class SuscripcionesImpagadas {
     this.loadPage(1);
   }
 
+  search = '';
+  private pendingSearch?: RxSubscription;
+  private currentRequest?: RxSubscription;
+
+  scheduleSearch(): void {
+    this.pendingSearch?.unsubscribe();
+    this.pendingSearch = timer(300).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.applySearch());
+  }
+
+  applySearch(): void {
+    this.loadPage(1);
+  }
+
   private loadPage(p: number): void {
+    this.pendingSearch?.unsubscribe();
+    this.currentRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.adminPaymentService.getUnpaidSubscriptions(p)
+    this.currentRequest = this.adminPaymentService.getUnpaidSubscriptions(p, this.search)
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -104,7 +124,7 @@ export class SuscripcionesImpagadas {
         next: result => {
           this.successMessage.set(`✅ ${result.message}`);
           this.toastService.showSuccess('✅ Suscripción cancelada.');
-          this.loadPage(this.currentPage());
+          this.loadPage(this.subscriptions().length === 1 && this.hasPrev() ? this.currentPage() - 1 : this.currentPage());
           setTimeout(() => this.successMessage.set(null), 5000);
         },
         error: _e => this.errorMessage.set('⚠️ No se pudo cancelar la suscripción.'),

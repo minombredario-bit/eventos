@@ -1,3 +1,5 @@
+import { MobileHeader } from '../../../../shared/components/mobile-header/mobile-header';
+import { AuthService } from '../../../../../core/auth/auth';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/usuario/mi-cuota/mi-cuota.ts
 // ═══════════════════════════════════════════════════════════════════
@@ -20,12 +22,23 @@ import {PaymentService} from '../../../data/payment.api';
 @Component({
   selector: 'app-mi-cuota',
   standalone: true,
-  imports: [DatePipe, RouterLink, PaymentStatusBadge],
+  imports: [MobileHeader, DatePipe, RouterLink, PaymentStatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mi-cuota.html',
   styleUrls: ['./mi-cuota.scss'],
 })
 export class MiCuota implements OnInit {
+  private readonly auth = inject(AuthService);
+
+  protected goToProfile(): void {
+    void this.router.navigateByUrl('/eventos/perfil?tab=pago');
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/auth/login');
+  }
+
   private readonly paymentService = inject(PaymentService);
   private readonly router         = inject(Router);
   private readonly destroyRef     = inject(DestroyRef);

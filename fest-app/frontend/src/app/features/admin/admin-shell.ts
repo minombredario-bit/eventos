@@ -53,7 +53,7 @@ export class AdminShell {
     },
     {
       key: 'resumen-pagos',
-      label: 'Resumen',
+      label: 'Resumen económico',
       icon: '📈',
       route: '/admin/resumen-economico',
       visibleFor: ['ROLE_CONTABLE', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'],

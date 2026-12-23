@@ -1,3 +1,5 @@
+@use '../../../../../styles/admin/list-table';
+
 // ─── censo-usuarios ───────────────────────────────────────────────────────────
 // Clases compartidas: .panel, .content, .action-button, .chip-filter,
 //   .count-chip, .pagination-row, .head-row, .eyebrow, .feedback,
@@ -177,36 +179,8 @@
 // TABLA
 // ─────────────────────────────────────────────────────────────
 
-.users-table-wrap {
-  border: 1px solid var(--border-soft);
-  border-radius: 0.9rem;
-  overflow: hidden;
-}
-
-.users-table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    text-align: left;
-    padding: 0.65rem 0.7rem;
-    border-bottom: 1px solid var(--border-soft);
-    font-size: 0.88rem;
-  }
-
-  th {
-    background: var(--surface-soft);
-    font-size: 0.76rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-}
+.users-table-wrap { @include list-table.wrapper; }
+.users-table { @include list-table.table; }
 
 .table-row-link {
   cursor: pointer;

@@ -8,6 +8,7 @@ import { map, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { parsePaginatedCollection } from '../../../core/utils/collection-utils';
 import {
+  PAYMENT_PAGE_SIZE,
   AccountingSummary,
   AdminPaymentFilters,
   CancelSubscriptionRequest,
@@ -32,7 +33,7 @@ export class AdminPaymentService {
 
   getPayments(filters: AdminPaymentFilters = {}): Observable<PaymentsPage> {
     const page         = filters.page ?? 1;
-    const itemsPerPage = filters.itemsPerPage ?? 30;
+    const itemsPerPage = filters.itemsPerPage ?? PAYMENT_PAGE_SIZE;
 
     let params = new HttpParams()
       .set('page', page)
@@ -41,6 +42,7 @@ export class AdminPaymentService {
     if (filters.status)        params = params.set('status',       filters.status);
     if (filters.type)          params = params.set('type',         filters.type);
     if (filters.method)        params = params.set('method',       filters.method);
+    if (filters.search) params = params.set('search', filters.search);
     if (filters.userId)        params = params.set('user',         filters.userId);
     if (filters.inscripcionId) params = params.set('inscripcion',  filters.inscripcionId);
     if (filters.subscriptionId) params = params.set('subscription', filters.subscriptionId);
@@ -87,6 +89,7 @@ export class AdminPaymentService {
     if (filters.type)     params = params.set('type',     filters.type);
     if (filters.dateFrom) params = params.set('dateFrom', filters.dateFrom);
     if (filters.dateTo)   params = params.set('dateTo',   filters.dateTo);
+    if (filters.search) params = params.set('search', filters.search);
     if (filters.userId)   params = params.set('user',     filters.userId);
 
     if (filters.subscriptionId) params = params.set('subscription', filters.subscriptionId);
@@ -101,20 +104,22 @@ export class AdminPaymentService {
 
   // ─── Suscripciones ────────────────────────────────────────────────────────
 
-  getUnpaidSubscriptions(page = 1): Observable<SubscriptionsPage> {
-    const params = new HttpParams()
+  getUnpaidSubscriptions(page = 1, search = ''): Observable<SubscriptionsPage> {
+    const itemsPerPage = PAYMENT_PAGE_SIZE;
+    let params = new HttpParams()
       .set('status', 'unpaid')
       .set('page', page)
-      .set('itemsPerPage', 30);
+      .set('itemsPerPage', itemsPerPage);
 
+    if (search.trim()) params = params.set('search', search.trim());
     return this.http.get<unknown>(`${this.base}/subscriptions`, { params }).pipe(
       map(r => {
         const base = parsePaginatedCollection<Subscription>(r);
         return {
           ...base,
           page,
-          itemsPerPage: 30,
-          totalPages: Math.ceil(base.totalItems / 30),
+          itemsPerPage,
+          totalPages: Math.ceil(base.totalItems / itemsPerPage),
         };
       })
     );

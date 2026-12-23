@@ -330,3 +330,17 @@ textarea { min-height: 100px; resize: vertical; }
 // ── Animations ──────────────────────────────────────────────────────
 @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.payment-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+
+  & + a { border-top: 1px solid var(--border-soft); }
+  &:hover, span { color: var(--brand-primary-strong); }
+  span { font-size: 1.5rem; }
+}

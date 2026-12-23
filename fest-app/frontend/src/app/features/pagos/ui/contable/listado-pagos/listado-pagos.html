@@ -1,39 +1,15 @@
-<!-- ═══════════════════════════════════════════════════════════════
-     src/app/features/pagos/ui/contable/listado-pagos/listado-pagos.html
-     ═══════════════════════════════════════════════════════════════ -->
-<div class="page-container">
-
-  <div class="page-header">
-    <h1 class="page-title">💳 Listado de pagos</h1>
-    <button
-      class="btn btn-secondary"
-      [disabled]="exporting()"
-      (click)="exportExcel()"
-    >
-      @if (exporting()) { 🔄 Exportando... } @else { 📥 Exportar Excel }
-    </button>
-  </div>
+<app-finance-page title="Pagos">
 
   @if (errorMessage()) {
     <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
   }
 
   <!-- Filtros -->
-  <div class="filters-panel">
+  <div class="panel filters-panel">
     @if (subscriptionId) { <p>Pagos de la suscripción {{ subscriptionId }}</p> }
     <div class="filter-row">
 
-      <div class="filter-group">
-        <label class="filter-label" for="filterStatus">Estado</label>
-        <select id="filterStatus" class="filter-select" [(ngModel)]="filterStatus" (change)="applyFilters()">
-          <option value="">Todos los estados</option>
-          @for (s of statusOptions; track s) {
-            <option [value]="s">
-              {{ PAYMENT_STATUS_ICON[s] }} {{ PAYMENT_STATUS_LABEL[s] }}
-            </option>
-          }
-        </select>
-      </div>
+      <app-payment-status-filter [value]="filterStatus" (valueChange)="filterStatus = $event; applyFilters()" />
 
       <div class="filter-group">
         <label class="filter-label" for="filterType">Tipo</label>
@@ -56,109 +32,110 @@
       </div>
 
       <div class="filter-group filter-group--wide">
-        <label class="filter-label" for="filterUserId">ID de usuario</label>
-        <input id="filterUserId"
-          type="text"
+        <label class="filter-label" for="filterSearch">Buscar socio</label>
+        <input id="filterSearch"
+          type="search"
           class="filter-input"
-          [(ngModel)]="filterUserId"
-          placeholder="UUID del usuario..."
-          (blur)="applyFilters()"
+          [(ngModel)]="filterSearch"
+          placeholder="Nombre, correo o teléfono"
+          (ngModelChange)="scheduleSearch()"
           (keyup.enter)="applyFilters()"
         >
       </div>
 
-      <button class="btn btn-ghost btn-sm filter-reset" (click)="resetFilters()">
-        🔄 Limpiar
-      </button>
+      <div class="actions-row">
+        <button type="button" class="btn btn-ghost" (click)="resetFilters()">Limpiar</button>
+        <button
+          type="button"
+          class="action-button secondary action-button--icon action-button--sm"
+          [disabled]="exporting()"
+          [attr.aria-label]="exporting() ? 'Exportando Excel' : 'Exportar Excel'"
+          (click)="exportExcel()"
+        >
+          <span class="button-icon" aria-hidden="true">{{ exporting() ? '⏳' : '📥' }}</span>
+          <span class="button-text">{{ exporting() ? 'Exportando…' : 'Exportar Excel' }}</span>
+        </button>
+      </div>
 
     </div>
   </div>
 
   <!-- Resultados -->
   @if (loading()) {
-    <div class="loading-state" role="status">🔄 Cargando pagos...</div>
+    <div class="panel loading-state" role="status">Cargando pagos...</div>
 
-  } @else if (payments().length === 0) {
-    <div class="empty-state">
+  } @else if (!errorMessage() && payments().length === 0) {
+    <div class="panel empty-state">
       <p>No hay pagos con los filtros seleccionados.</p>
       <button class="btn btn-ghost btn-sm" (click)="resetFilters()">Limpiar filtros</button>
     </div>
 
-  } @else {
-    <p class="results-summary">
-      {{ totalItems() }} resultado(s) — Página {{ currentPage() }}
-    </p>
+  } @else if (payments().length) {
+    <article class="panel list-panel">
+      <div class="head-row">
+        <h2>Listado de pagos</h2>
+        <span class="count-chip">{{ totalItems() }}</span>
+      </div>
 
-    <div class="table-wrapper">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Usuario</th>
-            <th>Tipo</th>
-            <th>Importe</th>
-            <th>Estado</th>
-            <th>Pedido</th>
-            <th class="center">Intentos</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of payments(); track p.id) {
-            <tr class="data-row" (click)="goToDetail(p.id)" tabindex="0"
-                (keyup.enter)="goToDetail(p.id)">
-              <td class="nowrap">{{ p.createdAt | date:'dd/MM/yy HH:mm' }}</td>
-              <td>
-                <div class="user-cell">
-                  <span class="user-name">{{ p.userName ?? '—' }}</span>
-                  @if (p.userEmail) {
-                    <span class="user-email muted">{{ p.userEmail }}</span>
-                  }
-                </div>
-              </td>
-              <td>{{ PAYMENT_TYPE_LABEL[p.type] }}</td>
-              <td class="amount nowrap">
-                {{ formatAmount(p.amountCents) }}
-                @if (p.refundedAmountCents) {
-                  <span class="refund-indicator" title="Parcialmente reembolsado">
-                    ↩️ {{ formatAmount(p.refundedAmountCents) }}
-                  </span>
-                }
-              </td>
-              <td>
-                <app-payment-status-badge [status]="p.status" />
-              </td>
-              <td class="mono muted">{{ p.redsysOrder }}</td>
-              <td class="center">
-                @if (p.attempts > 1) {
-                  <span class="attempts-warning">{{ p.attempts }}</span>
-                } @else {
-                  {{ p.attempts }}
-                }
-              </td>
-              <td class="action-cell">
-                <button
-                  class="btn btn-ghost btn-xs"
-                  (click)="goToDetail(p.id); $event.stopPropagation()"
-                >
-                  Ver →
-                </button>
-              </td>
+      <div class="payments-table-wrap">
+        <table class="payments-table" aria-label="Listado de pagos">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Usuario</th>
+              <th>Tipo</th>
+              <th>Importe</th>
+              <th>Estado</th>
+              <th>Pedido</th>
+              <th class="center">Intentos</th>
+              <th></th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            @for (p of payments(); track p.id) {
+              <tr class="data-row" (click)="goToDetail(p.id)" tabindex="0"
+                  (keyup.enter)="goToDetail(p.id)">
+                <td class="nowrap">{{ p.createdAt | date:'dd/MM/yy HH:mm' }}</td>
+                <td>
+                  <div class="user-cell">
+                    <span class="user-name">{{ p.userName ?? '—' }}</span>
+                    @if (p.userEmail) {
+                      <span class="user-email muted">{{ p.userEmail }}</span>
+                    }
+                  </div>
+                </td>
+                <td>{{ PAYMENT_TYPE_LABEL[p.type] }}</td>
+                <td class="amount nowrap">
+                  {{ formatAmount(p.amountCents) }}
+                </td>
+                <td>
+                  <app-payment-list-status [payment]="p" />
+                </td>
+                <td class="mono muted">{{ p.redsysOrder }}</td>
+                <td class="center">
+                  @if (p.attempts > 1) {
+                    <span class="attempts-warning">{{ p.attempts }}</span>
+                  } @else {
+                    {{ p.attempts }}
+                  }
+                </td>
+                <td class="action-cell">
+                  <a
+                    class="btn btn-ghost btn-xs"
+                    [routerLink]="['/admin/pagos', p.id]"
+                    queryParamsHandling="preserve"
+                    (click)="$event.stopPropagation()"
+                    (keyup.enter)="$event.stopPropagation()"
+                  >Ver →</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
-    <div class="pagination">
-      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">
-        ← Anterior
-      </button>
-      <span class="page-info">Página {{ currentPage() }} de {{ paymentsPage().totalPages }}</span>
-      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">
-        Siguiente →
-      </button>
-    </div>
+      <app-payment-pagination [page]="paymentsPage()" (previous)="prevPage()" (next)="nextPage()" />
+    </article>
   }
 
-</div>
+</app-finance-page>

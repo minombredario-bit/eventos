@@ -1,3 +1,6 @@
+import { PaymentStatusFilterComponent } from '../../shared/payment-status-filter';
+import { PaymentPagination } from '../../shared/payment-pagination';
+import { FinancePage } from '../finance-page';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/contable/listado-pagos/listado-pagos.ts
 // ═══════════════════════════════════════════════════════════════════
@@ -9,28 +12,26 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, Subscription } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize, Subscription, timer } from 'rxjs';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
-import { PaymentStatusBadge } from '../../shared/shared-components';
+import { PaymentListStatus } from '../../shared/payment-list-status';
 import {
+  PAYMENT_PAGE_SIZE,
   AdminPaymentFilters,
   PaymentMethod,
-  PaymentStatus,
+  PaymentStatusFilter,
   PaymentSummary,
   PaymentsPage,
   PaymentType,
-  PAYMENT_STATUS_LABEL,
   PAYMENT_TYPE_LABEL,
-  PAYMENT_STATUS_CSS,
-  PAYMENT_STATUS_ICON,
 } from '../../../domain/payment.models';
 import { AdminPaymentService } from '../../../data/admin-payment.service';
 
 @Component({
   selector: 'app-listado-pagos',
   standalone: true,
-  imports: [FormsModule, DatePipe, PaymentStatusBadge],
+  imports: [PaymentStatusFilterComponent, RouterLink, PaymentPagination, FinancePage, FormsModule, DatePipe, PaymentListStatus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './listado-pagos.html',
   styleUrl: './listado-pagos.scss',
@@ -49,7 +50,7 @@ export class ListadoPagos {
 
   readonly paymentsPage = signal<PaymentsPage>({
     items: [], totalItems: 0, totalPages: 0,
-    page: 1, itemsPerPage: 30, hasNext: false, hasPrevious: false,
+    page: 1, itemsPerPage: PAYMENT_PAGE_SIZE, hasNext: false, hasPrevious: false,
   });
 
   readonly payments    = computed(() => this.paymentsPage().items);
@@ -59,21 +60,17 @@ export class ListadoPagos {
   readonly hasPrev     = computed(() => this.paymentsPage().hasPrevious);
 
   // ── Filtros (two-way binding) ─────────────────────────────────────────────
-  filterStatus:   string = '';
+  filterStatus: PaymentStatusFilter | '' = '';
   filterType:     string = '';
   filterMethod:   string = '';
   filterDateFrom: string = '';
   filterDateTo:   string = '';
-  filterUserId:   string = '';
+  filterSearch:   string = '';
 
   // ── Opciones de selects ───────────────────────────────────────────────────
-  readonly statusOptions = Object.values(PaymentStatus);
   readonly typeOptions   = Object.values(PaymentType);
   readonly methodOptions = Object.values(PaymentMethod);
 
-  readonly PAYMENT_STATUS_LABEL = PAYMENT_STATUS_LABEL;
-  readonly PAYMENT_STATUS_ICON  = PAYMENT_STATUS_ICON;
-  readonly PAYMENT_STATUS_CSS   = PAYMENT_STATUS_CSS;
   readonly PAYMENT_TYPE_LABEL   = PAYMENT_TYPE_LABEL;
 
   private readonly route = inject(ActivatedRoute);
@@ -95,11 +92,19 @@ export class ListadoPagos {
     return true;
   }
 
+  private pendingSearch?: Subscription;
+
+  scheduleSearch(): void {
+    this.pendingSearch?.unsubscribe();
+    this.pendingSearch = timer(300).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.applyFilters());
+  }
+
   applyFilters(): void { this.loadPage(1); }
 
   resetFilters(): void {
     this.filterStatus = this.filterType = this.filterMethod =
-    this.filterDateFrom = this.filterDateTo = this.filterUserId = '';
+    this.filterDateFrom = this.filterDateTo = this.filterSearch = '';
     if (this.subscriptionId) {
       void this.router.navigate([], { relativeTo: this.route, queryParams: { subscription: null }, queryParamsHandling: 'merge' });
       return;
@@ -108,6 +113,7 @@ export class ListadoPagos {
   }
 
   loadPage(page: number): void {
+    this.pendingSearch?.unsubscribe();
     this.currentRequest?.unsubscribe();
     if (!this.validFilters()) return;
     this.loading.set(true);
@@ -115,13 +121,12 @@ export class ListadoPagos {
 
     const filters: AdminPaymentFilters = {
       page,
-      itemsPerPage: 30,
-      status:   (this.filterStatus  as PaymentStatus)  || undefined,
+      status:   this.filterStatus || undefined,
       type:     (this.filterType    as PaymentType)    || undefined,
       method:   (this.filterMethod  as PaymentMethod)  || undefined,
       dateFrom: this.filterDateFrom || undefined,
       dateTo:   this.filterDateTo   || undefined,
-      userId: this.filterUserId.trim() || undefined,
+      search: this.filterSearch.trim() || undefined,
       subscriptionId: this.subscriptionId || undefined,
     };
 
@@ -150,11 +155,11 @@ export class ListadoPagos {
     this.errorMessage.set(null);
 
     const filters: Omit<AdminPaymentFilters, 'page' | 'itemsPerPage'> = {
-      status:   (this.filterStatus as PaymentStatus) || undefined,
+      status:   this.filterStatus || undefined,
       type:     (this.filterType   as PaymentType)   || undefined,
       dateFrom: this.filterDateFrom || undefined,
       dateTo:   this.filterDateTo   || undefined,
-      userId: this.filterUserId.trim() || undefined,
+      search: this.filterSearch.trim() || undefined,
       subscriptionId: this.subscriptionId || undefined,
     };
 

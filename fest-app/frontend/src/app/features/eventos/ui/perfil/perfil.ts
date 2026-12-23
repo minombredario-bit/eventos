@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {finalize, Observable} from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
@@ -23,7 +23,7 @@ interface Feedback {
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MobileHeader, CtaButton, TranslatePipe, ConfirmModal, DatePipe],
+  imports: [RouterLink, CommonModule, ReactiveFormsModule, MobileHeader, CtaButton, TranslatePipe, ConfirmModal, DatePipe],
   templateUrl: './perfil.html',
   styleUrl: './perfil.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +39,9 @@ export class Perfil {
   private readonly destroyRef = inject(DestroyRef);
 
   // ── Tab Navigation ────────────────────────────────────────────────────
-  protected readonly activeTab = signal<'identidad' | 'seguridad' | 'familia' | 'pago'>('identidad');
+  protected readonly activeTab = signal<'identidad' | 'seguridad' | 'familia' | 'pago'>(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('tab') === 'pago' ? 'pago' : 'identidad',
+  );
 
   protected setTab(tab: 'identidad' | 'seguridad' | 'familia' | 'pago'): void {
     this.activeTab.set(tab);

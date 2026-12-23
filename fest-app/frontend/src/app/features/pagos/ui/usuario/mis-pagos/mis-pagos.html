@@ -1,46 +1,65 @@
-<div class="page-container">
-  <h1 class="page-title">Mis pagos</h1>
+<section class="screen">
+  <app-mobile-header title="Mis pagos" [showBack]="true" (backPressed)="goToProfile()" actionType="logout" (actionPressed)="logout()" />
 
-  @if (loading()) {
-    <div class="loading-state" role="status">🔄 Cargando tus pagos...</div>
-
-  } @else if (errorMessage()) {
-    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
-
-  } @else if (payments().length === 0) {
-    <div class="empty-state">No tienes pagos registrados.</div>
-
-  } @else {
-    <p class="results-summary">{{ totalItems() }} pago(s)</p>
-
-    <ul class="payments-list">
-      @for (p of payments(); track p.id) {
-        <li class="payment-item">
-          <div class="payment-header">
-            <span class="payment-type">{{ PAYMENT_TYPE_LABEL[p.type] }}</span>
-            <span class="payment-amount">{{ formatAmount(p.amountCents) }}</span>
-          </div>
-          <div class="payment-meta">
-            <app-payment-status-badge [status]="p.status" />
-            <span class="payment-date muted">{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
-          </div>
-          @if (p.refundedAmountCents) {
-            <div class="refund-info">
-              ↩️ Reembolso: {{ formatAmount(p.refundedAmountCents) }}
-              @if (p.refundedAt) { el {{ p.refundedAt | date:'dd/MM/yyyy' }} }
-            </div>
-          }
-          @if (p.attempts > 1) {
-            <div class="attempts-info muted">{{ p.attempts }} intentos de cobro</div>
-          }
-        </li>
-      }
-    </ul>
-
-    <div class="pagination">
-      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">← Anterior</button>
-      <span class="muted">Página {{ currentPage() }}</span>
-      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">Siguiente →</button>
+  <div class="content">
+    <div class="panel filters-panel">
+      <app-payment-status-filter [value]="filterStatus" (valueChange)="filterStatus = $event; loadPage(1)" />
+      <button type="button" class="btn" [disabled]="!filterStatus" (click)="filterStatus = ''; loadPage(1)">Limpiar</button>
     </div>
-  }
-</div>
+
+    @if (loading()) {
+      <div class="panel loading-state" role="status">Cargando tus pagos...</div>
+
+    } @else if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+
+    } @else if (payments().length === 0) {
+      <div class="panel empty-state">{{ filterStatus ? 'No tienes pagos con este estado.' : 'No tienes pagos registrados.' }}</div>
+
+    } @else {
+      <article class="panel list-panel">
+        <div class="head-row">
+          <h2>Historial de pagos</h2>
+          <span class="count-chip">{{ totalItems() }}</span>
+        </div>
+
+        <div class="payments-table-wrap">
+          <table class="payments-table" aria-label="Historial de pagos">
+            <thead>
+              <tr>
+                <th scope="col">Concepto</th>
+                <th scope="col" class="date-column">Fecha</th>
+                <th scope="col" class="status-column">Estado</th>
+                <th scope="col" class="amount">Importe</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of payments(); track p.id) {
+                <tr>
+                  <td>
+                    <strong>{{ PAYMENT_TYPE_LABEL[p.type] }}</strong>
+                    <div class="mobile-meta">
+                      <app-payment-list-status [payment]="p" />
+                      <small>{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    </div>
+                    @if (p.refundedAt) {
+                      <small>Devolución del {{ p.refundedAt | date:'dd/MM/yyyy' }}</small>
+                    }
+                    @if (p.attempts > 1) {
+                      <small>{{ p.attempts }} intentos de cobro</small>
+                    }
+                  </td>
+                  <td class="date-column">{{ p.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="status-column"><app-payment-list-status [payment]="p" /></td>
+                  <td class="amount"><strong>{{ formatAmount(p.amountCents) }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <app-payment-pagination [page]="page()" (previous)="prevPage()" (next)="nextPage()" />
+      </article>
+    }
+  </div>
+</section>

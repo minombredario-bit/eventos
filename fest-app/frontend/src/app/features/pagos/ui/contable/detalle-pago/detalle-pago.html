@@ -1,11 +1,7 @@
-<div class="page-container">
-  <div class="page-header">
-    <button class="btn btn-ghost btn-sm" (click)="goBack()">← Volver</button>
-    <h1 class="page-title">Detalle de pago</h1>
-  </div>
+<app-finance-page title="Detalle de pago" [showBack]="true" (backPressed)="goBack()">
 
   @if (loading()) {
-    <div class="loading-state" role="status">🔄 Cargando...</div>
+    <div class="panel loading-state" role="status">Cargando...</div>
 
   } @else if (errorMessage() && !payment()) {
     <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
@@ -20,7 +16,7 @@
     }
 
     <!-- ── Datos principales ──────────────────────────────────── -->
-    <div class="card detail-card">
+    <div class="panel card detail-card">
       <div class="detail-row">
         <span class="label">Estado</span>
         <app-payment-status-badge [status]="payment()!.status" />
@@ -75,7 +71,7 @@
 
     <!-- ── Datos del reembolso (si existe) ───────────────────── -->
     @if (payment()!.refundedAt) {
-      <div class="card card--refund">
+      <div class="panel card card--refund">
         <h3 class="section-title">↩️ Reembolso</h3>
         <div class="detail-row">
           <span class="label">Importe devuelto</span>
@@ -95,7 +91,7 @@
     }
 
     <!-- ── Datos del usuario ──────────────────────────────────── -->
-    <div class="card">
+    <div class="panel card">
       <h3 class="section-title">Socio</h3>
       <div class="detail-row">
         <span class="label">Nombre</span>
@@ -120,7 +116,7 @@
 
       <!-- Reintentar cobro: ROLE_CONTABLE, solo suscripciones fallidas -->
       @if (canRetry()) {
-        <div class="action-block">
+        <div class="panel action-block">
           <h3 class="section-title">Reintentar cobro</h3>
           <p class="muted">
             Lanza un cobro MIT con la tarjeta guardada del socio.
@@ -131,18 +127,22 @@
             [disabled]="retrying()"
             (click)="retryPayment()"
           >
-            @if (retrying()) { 🔄 Reintentando... } @else { 🔁 Reintentar cobro }
+            @if (retrying()) { Reintentando... } @else { 🔁 Reintentar cobro }
           </button>
         </div>
       }
 
       <!-- Reembolsar: solo ROLE_ADMIN, solo pagos en estado paid -->
       @if (canRefund()) {
-        <div class="action-block action-block--danger">
+        <div class="panel action-block action-block--danger">
           <h3 class="section-title">Reembolsar pago</h3>
           <p class="muted">
             Reembolsable: {{ formatAmount(payment()!.refundableAmountCents) }}.
-            Esta acción es irreversible.
+            @if (payment()!.redsysOrder.startsWith('SIMU')) {
+              Simulación de prueba sin movimiento de dinero.
+            } @else {
+              Esta acción es irreversible.
+            }
           </p>
           <button
             class="btn btn-danger"
@@ -157,7 +157,7 @@
     </div>
 
   }
-</div>
+</app-finance-page>
 
 <!-- Modal de reembolso -->
 @if (showRefundModal() && payment()) {

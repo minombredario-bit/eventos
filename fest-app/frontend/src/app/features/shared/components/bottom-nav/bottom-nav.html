@@ -5,6 +5,7 @@
       routerLinkActive="is-active"
       ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ exact: item.route.endsWith('/inicio') || item.route === '/admin/pagos' }"
+      [title]="item.label"
       [attr.aria-label]="item.label"
     >
       <span aria-hidden="true">{{ item.icon }}</span>

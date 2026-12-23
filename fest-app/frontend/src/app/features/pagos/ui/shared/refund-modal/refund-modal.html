@@ -83,8 +83,12 @@
 
       <!-- Aviso: acción irreversible -->
       <p class="refund-warning">
-        ⚠️ Esta acción es irreversible. Una vez procesado el reembolso en Redsys
-        no podrá deshacerse desde esta aplicación.
+        @if (payment().redsysOrder.startsWith('SIMU')) {
+          Devolución simulada. Solo se actualizará el pago de prueba, sin enviar dinero ni correos.
+        } @else {
+          ⚠️ Esta acción es irreversible. Una vez procesado el reembolso en Redsys
+          no podrá deshacerse desde esta aplicación.
+        }
       </p>
     </div>
 

@@ -58,7 +58,7 @@
             (click)="setTab('pago')"
             class="tab-button"
           >
-            Pago & Cuenta
+            Pagos
           </button>
         </nav>
 
@@ -341,6 +341,15 @@
           @case ('pago') {
             <!-- BLOQUE 3: FORMA DE PAGO & CUENTA -->
             <section class="perfil-block perfil-block--tertiary">
+
+              <article class="block-section">
+                <h3 class="section-title">Cuota y pagos</h3>
+                <nav class="payment-links" aria-label="Cuota y pagos">
+                  <a routerLink="/eventos/mi-cuota">Mi cuota y activación <span aria-hidden="true">›</span></a>
+                  <a routerLink="/eventos/mis-pagos">Mis pagos <span aria-hidden="true">›</span></a>
+                </nav>
+              </article>
+
 
               <article class="block-section">
                 <h3 class="section-title">Método Preferido</h3>

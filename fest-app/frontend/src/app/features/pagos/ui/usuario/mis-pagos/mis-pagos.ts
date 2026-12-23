@@ -1,3 +1,8 @@
+import { PaymentStatusFilterComponent } from '../../shared/payment-status-filter';
+import { PaymentPagination } from '../../shared/payment-pagination';
+import { MobileHeader } from '../../../../shared/components/mobile-header/mobile-header';
+import { AuthService } from '../../../../../core/auth/auth';
+import { Router } from '@angular/router';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/usuario/mis-pagos/mis-pagos.ts
 // ═══════════════════════════════════════════════════════════════════
@@ -8,32 +13,45 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
-import { finalize } from 'rxjs';
-import { PaymentStatusBadge } from '../../shared/shared-components';
+import { finalize, Subscription } from 'rxjs';
+import { PaymentListStatus } from '../../shared/payment-list-status';
 import {
-  PaymentSummary, PaymentsPage,
-  PAYMENT_TYPE_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_CSS, PAYMENT_STATUS_ICON,
+  PAYMENT_PAGE_SIZE,
+  PaymentStatusFilter, PaymentsPage,
+  PAYMENT_TYPE_LABEL,
 } from '../../../domain/payment.models';
 import {PaymentService} from '../../../data/payment.api';
 
 @Component({
   selector: 'app-mis-pagos',
   standalone: true,
-  imports: [DatePipe, PaymentStatusBadge],
+  imports: [PaymentStatusFilterComponent, PaymentPagination, MobileHeader, DatePipe, PaymentListStatus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mis-pagos.html',
   styleUrls: ['./mis-pagos.scss'],
 })
 export class MisPagos {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected goToProfile(): void {
+    void this.router.navigateByUrl('/eventos/perfil?tab=pago');
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/auth/login');
+  }
+
   private readonly paymentService = inject(PaymentService);
   private readonly destroyRef     = inject(DestroyRef);
 
   readonly loading      = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  private readonly page = signal<PaymentsPage>({
+  protected readonly page = signal<PaymentsPage>({
     items: [], totalItems: 0, totalPages: 0,
-    page: 1, itemsPerPage: 20, hasNext: false, hasPrevious: false,
+    page: 1, itemsPerPage: PAYMENT_PAGE_SIZE, hasNext: false, hasPrevious: false,
   });
 
   readonly payments    = computed(() => this.page().items);
@@ -43,17 +61,18 @@ export class MisPagos {
   readonly hasPrev     = computed(() => this.page().hasPrevious);
 
   readonly PAYMENT_TYPE_LABEL   = PAYMENT_TYPE_LABEL;
-  readonly PAYMENT_STATUS_LABEL = PAYMENT_STATUS_LABEL;
-  readonly PAYMENT_STATUS_CSS   = PAYMENT_STATUS_CSS;
-  readonly PAYMENT_STATUS_ICON  = PAYMENT_STATUS_ICON;
+
+  filterStatus: PaymentStatusFilter | '' = '';
+  private currentRequest?: Subscription;
 
   constructor() { this.loadPage(1); }
 
   loadPage(p: number): void {
+    this.currentRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.paymentService.getMyPayments(p)
+    this.currentRequest = this.paymentService.getMyPayments(p, PAYMENT_PAGE_SIZE, this.filterStatus || undefined)
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),

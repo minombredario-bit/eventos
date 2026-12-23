@@ -1,96 +1,98 @@
-<div class="page-container">
-  <h1 class="page-title">Mi cuota mensual</h1>
+<section class="screen">
+  <app-mobile-header title="Mi cuota mensual" [showBack]="true" (backPressed)="goToProfile()" actionType="logout" (actionPressed)="logout()" />
 
-  @if (loading()) {
-    <div class="loading-state" role="status">🔄 Cargando...</div>
+  <div class="content">
+    @if (loading()) {
+      <div class="panel loading-state" role="status">Cargando...</div>
 
-  } @else if (errorMessage()) {
-    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    } @else if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
 
-  } @else if (!subscription()) {
-    <div class="empty-state">
-      <p>No tienes ninguna cuota registrada.</p>
-      <button class="btn btn-primary" (click)="goToCheckout()">Activar mi cuota</button>
-    </div>
-
-  } @else {
-    <div class="card">
-
-      <!-- Estado -->
-      <div class="detail-row">
-        <span class="label">Estado</span>
-        <app-payment-status-badge [status]="subscription()!.status" />
+    } @else if (!subscription()) {
+      <div class="panel empty-state">
+        <p>No tienes ninguna cuota registrada.</p>
+        <button class="btn btn-primary" (click)="goToCheckout()">Activar mi cuota</button>
       </div>
 
-      <!-- Importe mensual -->
-      <div class="detail-row">
-        <span class="label">Cuota mensual</span>
-        <span class="value amount">{{ monthlyAmount() }}</span>
-      </div>
+    } @else {
+      <div class="panel">
 
-      <!-- Tarjeta guardada — siempre enmascarada, nunca el token real -->
-      @if (subscription()!.hasValidToken) {
+        <!-- Estado -->
         <div class="detail-row">
-          <span class="label">Tarjeta guardada</span>
-          <span class="value mono">
-            💳 {{ subscription()!.cardMaskDisplay ?? '···· guardada' }}
-            @if (subscription()!.cardExpiry) {
-              <span class="muted">(cad. {{ subscription()!.cardExpiry }})</span>
+          <span class="label">Estado</span>
+          <app-payment-status-badge [status]="subscription()!.status" />
+        </div>
+
+        <!-- Importe mensual -->
+        <div class="detail-row">
+          <span class="label">Cuota mensual</span>
+          <span class="value amount">{{ monthlyAmount() }}</span>
+        </div>
+
+        <!-- Tarjeta guardada — siempre enmascarada, nunca el token real -->
+        @if (subscription()!.hasValidToken) {
+          <div class="detail-row">
+            <span class="label">Tarjeta guardada</span>
+            <span class="value mono">
+              {{ subscription()!.cardMaskDisplay ?? '···· guardada' }}
+              @if (subscription()!.cardExpiry) {
+                <span class="muted">(cad. {{ subscription()!.cardExpiry }})</span>
+              }
+            </span>
+          </div>
+        }
+
+        <!-- Próximo cobro -->
+        @if (subscription()!.nextBillingDate) {
+          <div class="detail-row">
+            <span class="label">Próximo cobro</span>
+            <span class="value">{{ subscription()!.nextBillingDate | date:'dd/MM/yyyy' }}</span>
+          </div>
+        }
+
+        <!-- Reintento programado (cuando está en unpaid) -->
+        @if (subscription()!.status === SubscriptionStatus.Unpaid && subscription()!.nextRetryDate) {
+          <div class="detail-row">
+            <span class="label">Próximo reintento</span>
+            <span class="value">{{ subscription()!.nextRetryDate | date:'dd/MM/yyyy' }}</span>
+          </div>
+        }
+
+        <!-- Intentos fallidos -->
+        @if (subscription()!.failedAttempts > 0) {
+          <div class="alert alert-warning">
+            ⚠️ {{ subscription()!.failedAttempts }} intento(s) de cobro fallido(s).
+            @if (subscription()!.failedAttempts >= subscription()!.maxFailedAttempts - 1) {
+              Si el próximo cobro falla, tu cuota quedará suspendida.
             }
-          </span>
-        </div>
-      }
+          </div>
+        }
 
-      <!-- Próximo cobro -->
-      @if (subscription()!.nextBillingDate) {
-        <div class="detail-row">
-          <span class="label">Próximo cobro</span>
-          <span class="value">{{ subscription()!.nextBillingDate | date:'dd/MM/yyyy' }}</span>
-        </div>
-      }
+        <!-- Definitivamente fallida -->
+        @if (subscription()!.definitivelyFailed) {
+          <div class="alert alert-error" role="alert">
+            🚫 No hemos podido cobrar tu cuota tras varios intentos.
+            Actualiza tu tarjeta para reactivar la suscripción.
+          </div>
+        }
+      </div>
 
-      <!-- Reintento programado (cuando está en unpaid) -->
-      @if (subscription()!.status === SubscriptionStatus.Unpaid && subscription()!.nextRetryDate) {
-        <div class="detail-row">
-          <span class="label">Próximo reintento</span>
-          <span class="value">{{ subscription()!.nextRetryDate | date:'dd/MM/yyyy' }}</span>
-        </div>
-      }
-
-      <!-- Intentos fallidos -->
-      @if (subscription()!.failedAttempts > 0) {
-        <div class="alert alert-warning">
-          ⚠️ {{ subscription()!.failedAttempts }} intento(s) de cobro fallido(s).
-          @if (subscription()!.failedAttempts >= subscription()!.maxFailedAttempts - 1) {
-            Si el próximo cobro falla, tu cuota quedará suspendida.
-          }
-        </div>
-      }
-
-      <!-- Definitivamente fallida -->
-      @if (subscription()!.definitivelyFailed) {
-        <div class="alert alert-error" role="alert">
-          🚫 No hemos podido cobrar tu cuota tras varios intentos.
-          Actualiza tu tarjeta para reactivar la suscripción.
-        </div>
-      }
-    </div>
-
-    <!-- Acciones -->
-    <div class="actions">
-      @if (needsInit()) {
-        <button class="btn btn-primary" (click)="goToCheckout()">💳 Activar mi cuota</button>
-      }
-      @if (isActive() && subscription()!.hasValidToken) {
-        <button class="btn btn-secondary" (click)="goToUpdateCard()">🔄 Cambiar tarjeta</button>
-      }
-      @if (isActive() && !subscription()!.hasValidToken) {
-        <button class="btn btn-secondary" (click)="goToCheckout()">💳 Añadir tarjeta</button>
-      }
-      @if (subscription()!.definitivelyFailed) {
-        <button class="btn btn-primary" (click)="goToUpdateCard()">💳 Añadir nueva tarjeta</button>
-      }
-      <a routerLink="/eventos/mis-pagos" class="btn btn-ghost">📋 Ver mis pagos</a>
-    </div>
-  }
-</div>
+      <!-- Acciones -->
+      <div class="actions">
+        @if (needsInit()) {
+          <button class="btn btn-primary" (click)="goToCheckout()">Activar mi cuota</button>
+        }
+        @if (isActive() && subscription()!.hasValidToken) {
+          <button class="btn btn-secondary" (click)="goToUpdateCard()">Cambiar tarjeta</button>
+        }
+        @if (isActive() && !subscription()!.hasValidToken) {
+          <button class="btn btn-secondary" (click)="goToCheckout()">Añadir tarjeta</button>
+        }
+        @if (subscription()!.definitivelyFailed) {
+          <button class="btn btn-primary" (click)="goToUpdateCard()">Añadir nueva tarjeta</button>
+        }
+        <a routerLink="/eventos/mis-pagos" class="btn btn-ghost">Ver mis pagos</a>
+      </div>
+    }
+  </div>
+</section>

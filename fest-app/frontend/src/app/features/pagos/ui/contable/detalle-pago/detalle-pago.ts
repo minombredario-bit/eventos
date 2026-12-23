@@ -1,3 +1,4 @@
+import { FinancePage } from '../finance-page';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/contable/detalle-pago/detalle-pago.ts
 //
@@ -29,7 +30,7 @@ import { AdminPaymentService } from '../../../data/admin-payment.service';
 @Component({
   selector: 'app-detalle-pago',
   standalone: true,
-  imports: [CommonModule, DatePipe, PaymentStatusBadge, RefundModal],
+  imports: [FinancePage, CommonModule, DatePipe, PaymentStatusBadge, RefundModal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './detalle-pago.html',
   styleUrls: ['./detalle-pago.scss'],

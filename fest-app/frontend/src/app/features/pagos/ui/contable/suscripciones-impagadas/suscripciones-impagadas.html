@@ -1,128 +1,108 @@
-<div class="page-container">
-  <div class="page-header">
-    <h1 class="page-title">⚠️ Suscripciones impagadas</h1>
-    <span class="total-badge">{{ totalItems() }} total</span>
+<app-finance-page title="Impagados">
+  <div class="panel filters-panel">
+    <div class="filter-group">
+      <label class="filter-label" for="filterSearch">Buscar socio</label>
+      <input id="filterSearch" type="search" class="filter-input"
+        placeholder="Nombre, correo o teléfono" [(ngModel)]="search"
+        (ngModelChange)="scheduleSearch()" (keyup.enter)="applySearch()">
+    </div>
+    <button type="button" class="btn btn-ghost" (click)="search = ''; applySearch()">Limpiar</button>
   </div>
 
-  @if (errorMessage()) {
-    <div class="alert alert-error" role="alert" role="alert">{{ errorMessage() }}</div>
-  }
   @if (successMessage()) {
     <div class="alert alert-success" role="status">{{ successMessage() }}</div>
   }
 
-  @if (loading()) {
-    <div class="loading-state" role="status">🔄 Cargando suscripciones...</div>
-
-  } @else if (!errorMessage() && subscriptions().length === 0) {
-    <div class="empty-state">
-      <span class="empty-icon">✅</span>
-      <p>No hay suscripciones impagadas. ¡Todo al día!</p>
-    </div>
-
-  } @else {
-    <div class="subscriptions-list">
-      @for (sub of subscriptions(); track sub.id) {
-        <div class="subscription-card" [class.definitively-failed]="sub.definitivelyFailed">
-
-          <!-- Cabecera -->
-          <div class="sub-header">
-            <div class="sub-user">
-              <strong>{{ sub.id }}</strong>
-            </div>
-            <app-payment-status-badge [status]="sub.status" />
-          </div>
-
-          <!-- Datos -->
-          <div class="sub-grid">
-            <div class="sub-field">
-              <span class="field-label">Cuota mensual</span>
-              <span>{{ formatAmount(sub.monthlyAmountCents) }}</span>
-            </div>
-            <div class="sub-field">
-              <span class="field-label">Intentos fallidos</span>
-              <span class="attempts-badge" [class.high-attempts]="sub.failedAttempts >= 2">
-                {{ sub.failedAttempts }} / {{ sub.maxFailedAttempts }}
-              </span>
-            </div>
-            <div class="sub-field">
-              <span class="field-label">Reintentos</span>
-              <span>{{ sub.retryCount }}</span>
-            </div>
-            <div class="sub-field">
-              <span class="field-label">Próximo reintento</span>
-              <span>
-                @if (sub.definitivelyFailed) {
-                  <span class="text-danger">Sin más reintentos</span>
-                } @else if (sub.nextRetryDate) {
-                  {{ sub.nextRetryDate | date:'dd/MM/yyyy' }}
-                } @else {
-                  <span class="muted">No programado</span>
-                }
-              </span>
-            </div>
-            @if (sub.cardMaskDisplay) {
-              <div class="sub-field">
-                <span class="field-label">Tarjeta</span>
-                <!-- Siempre enmascarada -->
-                <span class="mono">{{ sub.cardMaskDisplay }}</span>
-              </div>
-            }
-            <div class="sub-field">
-              <span class="field-label">Token válido</span>
-              <span>{{ sub.hasValidToken ? '✅ Sí' : '❌ No' }}</span>
-            </div>
-          </div>
-
-          @if (sub.definitivelyFailed) {
-            <div class="definitive-warning">
-              🚫 Reintentos agotados. El socio debe actualizar su tarjeta.
-            </div>
-          }
-
-          <!-- Acciones -->
-          <div class="sub-actions">
-            <!-- Reintentar: ROLE_CONTABLE, solo si tiene token y no está definitivamente fallida -->
-            @if (canRetrySubscription(sub)) {
-              <button
-                class="btn btn-secondary btn-sm"
-                [disabled]="actionLoadingId() === sub.id"
-                (click)="retrySubscription(sub)"
-              >
-                @if (actionLoadingId() === sub.id) { 🔄 } @else { 🔁 }
-                Ver pagos para reintentar
-              </button>
-            }
-
-            <!-- Cancelar: solo ROLE_ADMIN -->
-            @if (isAdmin() && sub.status !== 'cancelled') {
-              <button
-                class="btn btn-danger btn-sm"
-                [disabled]="actionLoadingId() === sub.id"
-                (click)="confirmCancel(sub)"
-              >
-                🚫 Cancelar suscripción
-              </button>
-            }
-          </div>
-        </div>
+  <article class="panel list-panel">
+    <div class="head-row">
+      <h2>Suscripciones impagadas</h2>
+      @if (!loading() && !errorMessage() && totalItems() > 0) {
+        <span class="count-chip">{{ totalItems() }}</span>
       }
     </div>
 
-    <!-- Paginación -->
-    <div class="pagination">
-      <button class="btn btn-ghost" [disabled]="!hasPrev()" (click)="prevPage()">← Anterior</button>
-      <span>Página {{ currentPage() }}</span>
-      <button class="btn btn-ghost" [disabled]="!hasNext()" (click)="nextPage()">Siguiente →</button>
-    </div>
-  }
-</div>
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+    @if (loading()) {
+      <div class="loading-state" role="status">Cargando suscripciones...</div>
+
+    } @else if (!errorMessage() && subscriptions().length === 0) {
+      <div class="empty-state">
+        <p>{{ search.trim() ? 'No hay impagados para esta búsqueda.' : 'No hay suscripciones impagadas. ¡Todo al día!' }}</p>
+      </div>
+
+    } @else if (subscriptions().length) {
+      <div class="payments-table-wrap">
+        <table class="payments-table" aria-label="Suscripciones impagadas">
+          <thead>
+            <tr>
+              <th scope="col">Socio</th>
+              <th scope="col">Cuota mensual</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="center">Intentos fallidos</th>
+              <th scope="col" class="center">Reintentos</th>
+              <th scope="col">Próximo reintento</th>
+              <th scope="col">Tarjeta</th>
+              <th scope="col" class="actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (sub of subscriptions(); track sub.id) {
+              <tr>
+                <td class="member">{{ sub.userName || 'Socio sin nombre' }}</td>
+                <td class="amount">{{ formatAmount(sub.monthlyAmountCents) }}</td>
+                <td><app-payment-status-badge [status]="sub.status" /></td>
+                <td class="center" [class.warning]="sub.failedAttempts >= 2">
+                  {{ sub.failedAttempts }} / {{ sub.maxFailedAttempts }}
+                </td>
+                <td class="center">{{ sub.retryCount }}</td>
+                <td>
+                  @if (sub.definitivelyFailed) {
+                    <strong class="warning">Reintentos agotados</strong>
+                    <small>El socio debe actualizar su tarjeta.</small>
+                  } @else if (sub.nextRetryDate) {
+                    {{ sub.nextRetryDate | date:'dd/MM/yyyy' }}
+                  } @else {
+                    <span class="muted">No programado</span>
+                  }
+                </td>
+                <td>
+                  @if (sub.cardMaskDisplay) { <span class="mask">{{ sub.cardMaskDisplay }}</span> }
+                  <small>Token válido: {{ sub.hasValidToken ? 'Sí' : 'No' }}</small>
+                </td>
+                <td class="actions">
+                  @if (canRetrySubscription(sub)) {
+                    <button type="button" class="btn btn-ghost" [disabled]="actionLoadingId() === sub.id"
+                      (click)="retrySubscription(sub)">Ver pagos para reintentar</button>
+                  }
+                  @if (isAdmin() && sub.status !== 'cancelled') {
+                    <button type="button" class="btn cancel" [disabled]="actionLoadingId() === sub.id"
+                      (click)="confirmCancel(sub)"
+                      [attr.aria-label]="'Cancelar suscripción de ' + (sub.userName || 'este socio')">
+                      {{ actionLoadingId() === sub.id ? 'Cancelando…' : 'Cancelar suscripción' }}
+                    </button>
+                  } @else if (!canRetrySubscription(sub)) {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Paginación -->
+      <app-payment-pagination [page]="page()" (previous)="prevPage()" (next)="nextPage()" />
+    }
+  </article>
+</app-finance-page>
 
 <!-- Modal de confirmación de cancelación -->
 @if (cancelTarget()) {
   <app-confirm-modal
     title="Cancelar suscripción"
-    [message]="'¿Estás seguro de que quieres cancelar la suscripción ' + cancelTarget()!.id + '? Esta acción enviará un email al socio.'"
+    [message]="'¿Estás seguro de que quieres cancelar la suscripción de ' + (cancelTarget()!.userName || 'este socio') + '? Esta acción enviará un email al socio.'"
     confirmLabel="Sí, cancelar"
     cancelLabel="No, volver"
     (confirmed)="executeCancel()"

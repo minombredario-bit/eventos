@@ -82,6 +82,7 @@ export interface CardTokenMasked {
 // ─── Suscripción ─────────────────────────────────────────────────────────────
 
 export interface Subscription extends CardTokenMasked {
+  userName?:           string;
   id:                  string;
   status:              SubscriptionStatus;
   monthlyAmountCents:  number;
@@ -211,6 +212,8 @@ export interface CancelSubscriptionResponse {
 
 // ─── Paginación ───────────────────────────────────────────────────────────────
 
+export const PAYMENT_PAGE_SIZE = 10;
+
 export interface PaymentsPage {
   items:        PaymentSummary[];
   totalItems:   number;
@@ -233,11 +236,14 @@ export interface SubscriptionsPage {
 
 // ─── Filtros panel contable ──────────────────────────────────────────────────
 
+export type PaymentStatusFilter = PaymentStatus | 'refunded_full' | 'refunded_partial';
+
 export interface AdminPaymentFilters {
+  search?:        string;
   userId?:        string;
   inscripcionId?: string;
   subscriptionId?: string;
-  status?:        PaymentStatus;
+  status?:        PaymentStatusFilter;
   type?:          PaymentType;
   method?:        PaymentMethod;
   dateFrom?:      string;

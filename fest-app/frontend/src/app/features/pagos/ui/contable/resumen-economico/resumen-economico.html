@@ -1,8 +1,7 @@
-<div class="page-container">
-  <h1 class="page-title">📊 Resumen económico</h1>
+<app-finance-page title="Resumen económico">
 
   <!-- Selector de período -->
-  <div class="filters-panel period-selector">
+  <div class="panel filters-panel period-selector">
     <div class="filter-group">
       <label class="filter-label" for="dateFrom">Desde</label>
       <input id="dateFrom" type="date" class="filter-input" [(ngModel)]="dateFrom">
@@ -16,7 +15,7 @@
       [disabled]="loading()"
       (click)="loadSummary()"
     >
-      @if (loading()) { 🔄 } @else { Actualizar }
+      @if (loading()) { Actualizando… } @else { Actualizar }
     </button>
   </div>
 
@@ -27,23 +26,19 @@
   @if (summary()) {
     <!-- KPI Cards -->
     <div class="kpi-grid">
-      <div class="kpi-card kpi-card--success">
-        <span class="kpi-icon">✅</span>
+      <div class="panel kpi-card kpi-card--success">
         <span class="kpi-value">{{ summary()!.totalCollectedFormatted }}</span>
         <span class="kpi-label">Total cobrado</span>
       </div>
-      <div class="kpi-card kpi-card--pending">
-        <span class="kpi-icon">🕐</span>
+      <div class="panel kpi-card kpi-card--pending">
         <span class="kpi-value">{{ summary()!.totalPendingFormatted }}</span>
         <span class="kpi-label">Pendiente</span>
       </div>
-      <div class="kpi-card kpi-card--error">
-        <span class="kpi-icon">❌</span>
+      <div class="panel kpi-card kpi-card--error">
         <span class="kpi-value">{{ summary()!.totalFailedFormatted }}</span>
         <span class="kpi-label">Fallido</span>
       </div>
-      <div class="kpi-card kpi-card--refund">
-        <span class="kpi-icon">↩️</span>
+      <div class="panel kpi-card kpi-card--refund">
         <span class="kpi-value">{{ summary()!.totalRefundedFormatted }}</span>
         <span class="kpi-label">Devuelto</span>
       </div>
@@ -51,7 +46,7 @@
 
     <!-- Tablas de desglose -->
     <div class="breakdown-grid">
-      <div>
+      <div class="panel table-wrapper">
         <h2 class="section-title">Por estado</h2>
         <table class="data-table">
           <thead>
@@ -68,7 +63,7 @@
         </table>
       </div>
 
-      <div>
+      <div class="panel table-wrapper">
         <h2 class="section-title">Por tipo</h2>
         <table class="data-table">
           <thead>
@@ -86,7 +81,7 @@
       </div>
     </div>
 
-  } @else if (!loading()) {
-    <div class="empty-state">Selecciona un período y pulsa Actualizar.</div>
+  } @else if (!loading() && !errorMessage()) {
+    <div class="panel empty-state">Selecciona un período y pulsa Actualizar.</div>
   }
-</div>
+</app-finance-page>

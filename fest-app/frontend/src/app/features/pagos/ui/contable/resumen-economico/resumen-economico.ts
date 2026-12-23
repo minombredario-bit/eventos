@@ -1,3 +1,4 @@
+import { FinancePage } from '../finance-page';
 // ═══════════════════════════════════════════════════════════════════
 // src/app/features/pagos/ui/contable/resumen-economico/resumen-economico.ts
 // ═══════════════════════════════════════════════════════════════════
@@ -21,7 +22,7 @@ import { AdminPaymentService } from '../../../data/admin-payment.service';
 @Component({
   selector: 'app-resumen-economico',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FinancePage, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './resumen-economico.html',
   styleUrls: ['./resumen-economico.scss'],
