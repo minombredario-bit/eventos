@@ -12,6 +12,7 @@ use App\Entity\Subscription;
 use App\Entity\Usuario;
 use App\Enum\SubscriptionStatus;
 use App\Event\SubscriptionCancelledEvent;
+use App\Repository\PaymentMemberSearch;
 use App\Repository\PaymentRepository;
 use App\Repository\SubscriptionRepository;
 use App\Service\Payment\RefundService;
@@ -29,6 +30,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -70,8 +72,10 @@ final class PaymentAdminController extends AbstractController
         $page         = max(1, (int) $request->query->get('page', 1));
         $itemsPerPage = min(100, max(1, (int) $request->query->get('itemsPerPage', 30)));
 
-        $filters = array_filter([
+        $filters = [
             'entidad' => $this->security->getUser()->getEntidad(),
+            'search' => trim($request->query->getString('search')),
+        ] + array_filter([
             'userId'         => $request->query->get('user'),
             'subscriptionId' => $request->query->get('subscription'),
             'inscripcionId'  => $request->query->get('inscripcion'),
@@ -107,7 +111,7 @@ final class PaymentAdminController extends AbstractController
      * GET /api/admin/payments/{id}
      * ROLE_CONTABLE ve el DTO sin redsysResponse.
      */
-    #[Route('/{id}', name: 'detail', requirements: ['id' => '[0-9a-fA-F-]{36}'], methods: ['GET'])]
+    #[Route('/{id}', name: 'detail', requirements: ['id' => Requirement::UUID], methods: ['GET'])]
     #[IsGranted('ROLE_CONTABLE')]
     public function detail(string $id): JsonResponse
     {
@@ -130,7 +134,7 @@ final class PaymentAdminController extends AbstractController
      *
      * Solo ROLE_ADMIN puede reembolsar.
      */
-    #[Route('/{id}/refund', name: 'refund', requirements: ['id' => '[0-9a-fA-F-]{36}'], methods: ['POST'])]
+    #[Route('/{id}/refund', name: 'refund', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
     #[IsGranted('ROLE_ADMIN')]
     public function refund(string $id, Request $request): JsonResponse
     {
@@ -194,7 +198,7 @@ final class PaymentAdminController extends AbstractController
      * Solo para pagos de suscripción fallidos.
      * ROLE_CONTABLE puede reintentar.
      */
-    #[Route('/{id}/retry', name: 'retry', requirements: ['id' => '[0-9a-fA-F-]{36}'], methods: ['POST'])]
+    #[Route('/{id}/retry', name: 'retry', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
     #[IsGranted('ROLE_CONTABLE')]
     public function retry(string $id, Request $request): JsonResponse
     {
@@ -259,8 +263,9 @@ final class PaymentAdminController extends AbstractController
             ->where('u.entidad = :entidad AND s.status = :status')
             ->setParameter('entidad', $this->security->getUser()->getEntidad())
             ->setParameter('status', SubscriptionStatus::Unpaid);
+        PaymentMemberSearch::apply($query, $request->query->getString('search'));
         $total = (int) (clone $query)->select('COUNT(s.id)')->getQuery()->getSingleScalarResult();
-        $items = $query->orderBy('s.createdAt', 'DESC')->addOrderBy('s.id', 'DESC')
+        $items = $query->addSelect('u')->orderBy('s.createdAt', 'DESC')->addOrderBy('s.id', 'DESC')
             ->setFirstResult(($page - 1) * $limit)->setMaxResults($limit)->getQuery()->getResult();
 
         return $this->json([
@@ -274,6 +279,7 @@ final class PaymentAdminController extends AbstractController
             ],
             'hydra:member' => array_map(static fn($s) => [
                 'id' => (string) $s->getId(),
+                'userName' => $s->getUsuario()->getNombreCompleto(),
                 'status' => $s->getStatus()->value,
                 'monthlyAmountCents' => $s->getMonthlyAmountCents(),
                 'failedAttempts' => $s->getFailedAttempts(),
@@ -295,7 +301,7 @@ final class PaymentAdminController extends AbstractController
      *
      * Solo ROLE_ADMIN puede cancelar suscripciones.
      */
-    #[Route('/subscription/{id}/cancel', name: 'subscription_cancel', requirements: ['id' => '[0-9a-fA-F-]{36}'], methods: ['POST'])]
+    #[Route('/subscription/{id}/cancel', name: 'subscription_cancel', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
     #[IsGranted('ROLE_ADMIN')]
     public function cancelSubscription(string $id, Request $request): JsonResponse
     {
@@ -358,7 +364,7 @@ final class PaymentAdminController extends AbstractController
      * Este endpoint debe estar en PaymentApiController para usuarios normales.
      * Aquí incluimos la versión para admin (sin restricción de usuario).
      */
-    #[Route('/{id}/status', name: 'status', requirements: ['id' => '[0-9a-fA-F-]{36}'], methods: ['GET'])]
+    #[Route('/{id}/status', name: 'status', requirements: ['id' => Requirement::UUID], methods: ['GET'])]
     #[IsGranted('ROLE_CONTABLE')]
     public function status(string $id): JsonResponse
     {
@@ -383,13 +389,16 @@ final class PaymentAdminController extends AbstractController
     #[IsGranted('ROLE_CONTABLE')]
     public function export(Request $request): StreamedResponse
     {
-        $filters = array_filter([
+        $filters = [
             'entidad' => $this->security->getUser()->getEntidad(),
+            'search' => trim($request->query->getString('search')),
+        ] + array_filter([
             'status'   => $request->query->get('status'),
             'type'     => $request->query->get('type'),
             'dateFrom' => $request->query->get('dateFrom'),
             'dateTo'   => $request->query->get('dateTo'),
             'userId'   => $request->query->get('user'),
+            'subscriptionId' => $request->query->get('subscription'),
         ]);
 
         $payments = $this->paymentRepository->findByFiltersAll($filters);

@@ -132,7 +132,9 @@ final class PaymentApiController extends AbstractController
         $page         = max(1, (int) $request->query->get('page', 1));
         $itemsPerPage = min(50, max(1, (int) $request->query->get('itemsPerPage', 20)));
 
-        [$payments, $total] = $this->paymentRepository->findByUsuario($user, $page, $itemsPerPage);
+        [$payments, $total] = $this->paymentRepository->findByUsuario(
+            $user, $page, $itemsPerPage, $request->query->getString('status'),
+        );
 
         $totalPages = (int) ceil($total / $itemsPerPage);
 

@@ -70,14 +70,34 @@ class PaymentRepository extends ServiceEntityRepository
      *
      * @return array{0: Payment[], 1: int}
      */
-    public function findByUsuario(Usuario $usuario, int $page = 1, int $itemsPerPage = 20): array
+    public function findByUsuario(Usuario $usuario, int $page = 1, int $itemsPerPage = 20, string $status = ''): array
     {
         $qb = $this->createQueryBuilder('p')
             ->andWhere('p.usuario = :usuario')
             ->setParameter('usuario', $usuario)
-            ->orderBy('p.createdAt', 'DESC');
+            ->orderBy('p.createdAt', 'DESC')
+            ->addOrderBy('p.id', 'DESC');
+        $this->applyStatusFilter($qb, $status);
 
         return $this->paginate($qb, $page, $itemsPerPage);
+    }
+
+    private function applyStatusFilter(QueryBuilder $qb, string $status): void
+    {
+        if ($status === '') {
+            return;
+        }
+
+        if (in_array($status, ['refunded_full', 'refunded_partial'], true)) {
+            $qb->andWhere('p.status = :status')->setParameter('status', PaymentStatus::Refunded)
+                ->andWhere('p.refundedAmountCents > 0')
+                ->andWhere($status === 'refunded_full'
+                    ? 'p.refundedAmountCents >= p.amountCents'
+                    : 'p.refundedAmountCents < p.amountCents');
+        } else {
+            $qb->andWhere('p.status = :status')->setParameter('status', PaymentStatus::fromApi($status)
+                ?? throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Estado no válido'));
+        }
     }
 
     /**
@@ -171,6 +191,7 @@ class PaymentRepository extends ServiceEntityRepository
             ->leftJoin('p.inscripcion', 'i')->addSelect('i')
             ->andWhere('u.entidad = :entidad')->setParameter('entidad', $filters['entidad']);
 
+        PaymentMemberSearch::apply($qb, $filters['search'] ?? '');
         if (!empty($filters['userId'])) {
             $qb->andWhere('u.id = :userId')->setParameter('userId', $filters['userId']);
         }
@@ -180,9 +201,7 @@ class PaymentRepository extends ServiceEntityRepository
         if (!empty($filters['inscripcionId'])) {
             $qb->andWhere('i.id = :inscripcionId')->setParameter('inscripcionId', $filters['inscripcionId']);
         }
-        if (!empty($filters['status'])) {
-            $qb->andWhere('p.status = :status')->setParameter('status', PaymentStatus::fromApi((string) $filters['status']) ?? throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Estado no válido'));
-        }
+        $this->applyStatusFilter($qb, (string) ($filters['status'] ?? ''));
         if (!empty($filters['type'])) {
             $qb->andWhere('p.type = :type')->setParameter('type', \App\Enum\PaymentType::from((string) $filters['type']));
         }
