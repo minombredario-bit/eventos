@@ -1,6 +1,6 @@
 // Estilos compartidos cargados globalmente en styles.scss — no repetir @use aquí.
 // Clases disponibles del base: .panel, .field, .field--full, .field-grid,
-//   .form-section, .section-head, .submit-anchor, .submit-bar, .submit-button,
+//   .form-section, .section-head, .submit-button,
 //   .feedback, .eyebrow, .chip, .chips-row, .cargo-pill, .cargo-pills,
 //   .loading-overlay, .spinner
 
@@ -34,8 +34,7 @@
 .form-section {
   padding: 1.25rem;
 
-  & + .form-section,
-  & + .submit-anchor + .form-section {
+  & + .form-section {
     border-top: 1px solid var(--border-soft, #e8d8c8);
   }
 }
@@ -298,4 +297,21 @@
   color: var(--text-primary, #1a0a00);
   word-break: break-all;
   user-select: all;
+}
+
+.submit-button {
+  margin-top: 1rem;
+  min-height: 48px;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.85rem;
+  box-shadow: var(--surface-shadow);
+
+  &:hover:enabled { background: var(--brand-primary-strong); }
+  &:disabled { opacity: 0.65; cursor: wait; }
+
+  @media (min-width: 640px) {
+    width: fit-content;
+    min-width: 12rem;
+    margin-left: auto;
+  }
 }

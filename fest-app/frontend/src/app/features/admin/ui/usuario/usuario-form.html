@@ -171,24 +171,6 @@
           </div>
         </section>
 
-        <!-- ── Submit bar ── -->
-        <div
-          #submitAnchor
-          class="submit-anchor"
-          [class.submit-anchor--reserve]="submitMode() === 'floating'"
-        >
-          <div
-            #submitBar
-            class="submit-bar"
-            [class.submit-bar--floating]="submitMode() === 'floating'"
-            [class.submit-bar--bottom]="submitMode() === 'bottom'"
-          >
-            <button type="submit" class="submit-button" [disabled]="saving()">
-              {{ submitLabel() }}
-            </button>
-          </div>
-        </div>
-
         <!-- ── Sección: Cargos ── -->
         <section class="form-section form-section--cargos panel">
           <div class="section-head section-head--actions">
@@ -299,8 +281,10 @@
           }
         </section>
 
+        <button type="submit" class="submit-button" [disabled]="saving()">
+          {{ submitLabel() }}
+        </button>
       </form>
-      <div #formEnd></div>
     }
   </div>
 </section>

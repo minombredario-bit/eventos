@@ -1,11 +1,7 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
-  OnDestroy,
-  ViewChild,
   computed,
   inject,
   signal,
@@ -42,8 +38,6 @@ import {
 import {TranslateModule, TranslateService} from '@ngx-translate/core';
 import {ToastService} from '../../../shared/components/toast/toast.service';
 
-type SubmitMode = 'floating' | 'bottom' | 'inline';
-
 @Component({
   selector: 'app-admin-usuario-form',
   standalone: true,
@@ -52,13 +46,7 @@ type SubmitMode = 'floating' | 'bottom' | 'inline';
   styleUrl: './usuario-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminUsuarioForm implements AfterViewInit, OnDestroy {
-  @ViewChild('submitAnchor') private submitAnchorRef?: ElementRef<HTMLElement>;
-  @ViewChild('submitBar')    private submitBarRef?:    ElementRef<HTMLElement>;
-  @ViewChild('formEnd')      private formEndRef?:      ElementRef<HTMLElement>;
-
-  private anchorObserver?: IntersectionObserver;
-  private endObserver?:    IntersectionObserver;
+export class AdminUsuarioForm {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -83,7 +71,6 @@ export class AdminUsuarioForm implements AfterViewInit, OnDestroy {
   protected readonly cargos = signal<Cargo[]>([]);
   protected readonly cargosSeleccionados = signal<string[]>([]);
 
-  protected readonly submitMode = signal<SubmitMode>('floating');
 
   readonly tipoPersonaCargo = computed<CargoTipoPersona>(() => {
     const usuario = this.usuario();
@@ -205,45 +192,6 @@ export class AdminUsuarioForm implements AfterViewInit, OnDestroy {
             },
           });
       });
-  }
-
-  ngAfterViewInit(): void {
-    this.initSubmitBarObserver();
-  }
-
-  ngOnDestroy(): void {
-    this.anchorObserver?.disconnect();
-    this.endObserver?.disconnect();
-  }
-
-  // ── Submit bar: flotante → fijo al llegar al final ────────────────────────
-
-  private initSubmitBarObserver(): void {
-    if (!this.submitAnchorRef || !this.formEndRef) return;
-
-    // Cuando el anchor sale de la vista → modo flotante
-    this.anchorObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) {
-          this.submitMode.set('floating');
-        }
-      },
-      { threshold: 0 }
-    );
-    this.anchorObserver.observe(this.submitAnchorRef.nativeElement);
-
-    // Cuando el final del form entra en la vista → modo bottom (sticky)
-    this.endObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          this.submitMode.set('bottom');
-        } else if (this.submitMode() === 'bottom') {
-          this.submitMode.set('floating');
-        }
-      },
-      { threshold: 0 }
-    );
-    this.endObserver.observe(this.formEndRef.nativeElement);
   }
 
   // ── Form actions ──────────────────────────────────────────────────────────
