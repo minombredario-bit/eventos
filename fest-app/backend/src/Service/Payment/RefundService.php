@@ -9,6 +9,7 @@ use App\Event\PaymentRefundedEvent;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 final class RefundService
@@ -18,6 +19,8 @@ final class RefundService
         private readonly EntityManagerInterface $em,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        #[Autowire('%kernel.environment%')]
+        private readonly string $environment = 'prod',
     ) {}
 
     public function refund(
@@ -26,6 +29,13 @@ final class RefundService
         string $refundedByUuid,
         int $expectedRefundedCents,
     ): void {
+        // Las referencias SIMU son exclusivas de pruebas locales y nunca se envían a Redsys.
+        $simulated = str_starts_with($payment->getRedsysOrder(), 'SIMU');
+        if ($simulated && ($this->environment !== 'dev' || $payment->getAuthorizationCode() !== 'SIMDEV'
+            || $payment->getSubscription() !== null || $payment->getInscripcion() !== null)) {
+            throw new \InvalidArgumentException('Este pago de prueba solo admite devoluciones simuladas en desarrollo.');
+        }
+
         // La reserva debe sobrevivir a un timeout o a un fallo de persistencia posterior.
         $this->em->wrapInTransaction(function () use ($payment, $amountCents, $expectedRefundedCents): void {
             $this->em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
@@ -38,7 +48,13 @@ final class RefundService
             $payment->setRefundPendingCents($amountCents);
         });
 
-        $response = $this->redsysService->refund([
+        $response = $simulated ? [
+            'success' => true,
+            'responseCode' => '0900',
+            'authCode' => 'SIMREF',
+            'refundOrder' => $payment->getRedsysOrder(),
+            'rawResponse' => ['simulated' => true, 'amountCents' => $amountCents],
+        ] : $this->redsysService->refund([
             'originalOrder' => $payment->getRedsysOrder(),
             'amountCents' => $amountCents,
             'currency' => $payment->getCurrency(),
@@ -49,7 +65,7 @@ final class RefundService
             throw new \RuntimeException('Devolución pendiente de conciliación.');
         }
 
-        $this->em->wrapInTransaction(function () use ($payment, $amountCents, $response, $refundedByUuid): void {
+        $this->em->wrapInTransaction(function () use ($payment, $amountCents, $response, $refundedByUuid, $simulated): void {
             $this->em->refresh($payment, LockMode::PESSIMISTIC_WRITE);
             if ($payment->getRefundPendingCents() !== $amountCents) {
                 throw new \RuntimeException('Reserva de devolución modificada.');
@@ -66,6 +82,9 @@ final class RefundService
             if ($registration !== null) {
                 $this->em->refresh($registration, LockMode::PESSIMISTIC_WRITE);
                 $registration->registrarReembolso($amountCents);
+            }
+            if ($simulated) {
+                return; // No enviar correos de devolución por operaciones de prueba.
             }
             $this->dispatcher->dispatch(new PaymentRefundedEvent(
                 $payment, $amountCents, $payment->getRefundableAmountCents() > 0,
