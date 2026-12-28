@@ -12,7 +12,20 @@ services:
             - ./secrets/dev/vault/dev:/var/www/html/config/secrets/dev:ro
             - app_data:/var/www/html
             - app_data:/legacy-app-data:ro
+            - ./backend/bin:/var/www/html/bin:ro
+            - ./backend/config:/var/www/html/config:ro
+            - ./backend/migrations:/var/www/html/migrations:ro
+            - ./backend/public:/var/www/html/public:ro
+            - ./backend/scripts:/var/www/html/scripts:ro
+            - ./backend/src:/var/www/html/src:ro
+            - ./backend/templates:/var/www/html/templates:ro
+            - ./backend/tests:/var/www/html/tests:ro
+            - ./backend/composer.json:/var/www/html/composer.json:ro
+            - ./backend/composer.lock:/var/www/html/composer.lock:ro
+            - ./docker/backend/php/entrypoint.dev.sh:/usr/local/bin/entrypoint-live.sh:ro
             - uploads_data:/var/www/html/public/uploads
+        entrypoint: ["/bin/sh", "/usr/local/bin/entrypoint-live.sh"]
+        command: ["php-fpm"]
         secrets:
             - source: jwt_private
               target: /var/www/html/config/jwt/private.pem
@@ -22,6 +35,7 @@ services:
         environment:
             APP_ENV: dev
             APP_DEBUG: "1"
+            FESTAPP_PRESERVE_EXISTING_DATA: "1"
             XDEBUG_MODE: debug,develop
             XDEBUG_CONFIG: "client_host=host.docker.internal client_port=9003 idekey=PHPSTORM"
             PHP_IDE_CONFIG: "serverName=festapp-local"
@@ -49,6 +63,7 @@ services:
             - "127.0.0.1:8080:80"
         volumes:
             - app_data:/var/www/html:ro
+            - ./backend/public:/var/www/html/public:ro
             - uploads_data:/var/www/html/public/uploads:ro
         depends_on:
             - php

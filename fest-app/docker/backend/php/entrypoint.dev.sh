@@ -26,6 +26,14 @@ run_as_www_data() {
     su -s /bin/sh -c "cd /var/www/html && $*" www-data
 }
 
+if [ "${FESTAPP_PRESERVE_EXISTING_DATA:-0}" = "1" ]; then
+    if [ "$#" -eq 0 ]; then
+        echo "[entrypoint] Missing service command" >&2
+        exit 1
+    fi
+    exec "$@"
+fi
+
 # Permisos Symfony
 # Asegurar que el directorio raíz tiene grupo www-data (SGID para herencia)
 chown root:www-data /var/www/html
@@ -56,5 +64,4 @@ fi
 if [ -f /var/www/html/bin/console ]; then
     run_as_www_data 'php bin/console app:ensure-superadmin --no-interaction' 2>/dev/null || true
 fi
-
 exec "$@"

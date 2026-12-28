@@ -1,0 +1,6 @@
+FROM node:24-alpine
+
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=secret,id=windows_ca,required=true \
+    NODE_EXTRA_CA_CERTS=/run/secrets/windows_ca npm ci

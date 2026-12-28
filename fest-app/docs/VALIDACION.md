@@ -23,7 +23,11 @@ docker compose -f docker-compose.dev.yml --profile tools up -d
 docker compose -f docker-compose.dev.yml --profile tools ps
 ```
 
-La web escucha en localhost:8082, la API en localhost:8080, Adminer en localhost:8081 y Mailpit en localhost:8026. Se conserva el volumen de código anterior. DEV usa fest-app_app_data_php85 con PHP 8.5 para que vendor y el código anterior no oculten la actualización. Para incorporar cambios posteriores, sincronizar el código por SFTP sin copiar secretos, cachés ni uploads. Una reconstrucción no reemplaza los archivos de un volumen existente.
+La web escucha en localhost:8082, la API en localhost:8080, Adminer en localhost:8081 y Mailpit en localhost:8026. En DEV, PHP monta en solo lectura el código, la configuración, las plantillas y los tests de `backend`; Nginx monta el mismo directorio `backend/public`. Los cambios locales se reflejan en el contenedor sin sincronización SFTP. Los archivos montados son de solo lectura desde el contenedor: edítalos en el proyecto local.
+
+Se conserva `fest-app_app_data_php85` para `vendor`, la caché y el código anterior oculto por los montajes; una reconstrucción no actualiza su contenido. `vendor` debe corresponder al `composer.lock` local. Los secretos y los archivos subidos siguen usando sus montajes independientes. El arranque DEV no modifica permisos ni inicializa archivos subidos o superadministradores automáticamente; para un entorno nuevo hay que preparar esas necesidades explícitamente.
+
+Para desarrollar el frontend desde PhpStorm, ejecuta **FestApp · Frontend Docker** y abre `http://localhost:4250`. La primera ejecución construye una imagen Node con `npm ci`; las siguientes reutilizan la caché mientras no cambie el lock. La descarga valida TLS usando también los certificados raíz de confianza de Windows, suministrados temporalmente a Docker BuildKit sin incluirlos en la imagen. Angular recompila los cambios automáticamente y envía `/api` al backend ya iniciado en `localhost:8080`. Detener la ejecución en PhpStorm detiene el frontend; no arranca ni modifica Compose, la base de datos ni el frontend estático de `localhost:8082`. Si se había instalado anteriormente una PWA en `localhost:4250`, puede ser necesario desregistrar su service worker y recargar la página.
 
 ### Alta y rotación
 
