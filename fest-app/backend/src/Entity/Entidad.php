@@ -91,7 +91,7 @@ class Entidad
 
     #[ORM\ManyToOne(targetEntity: TipoEntidad::class)]
     #[ORM\JoinColumn(name: 'tipo_entidad_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
-    #[Groups(['entidad:write'])]
+    #[Groups(['entidad:read', 'entidad:write'])]
     private ?TipoEntidad $tipoEntidad = null;
 
     #[ORM\Column(type: Types::STRING, length: 50, nullable: true)]

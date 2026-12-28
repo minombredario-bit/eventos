@@ -75,6 +75,13 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Table(name: 'entidad_cargo')]
 class EntidadCargo
 {
+    public const CARGOS_OFICIALES_FALLA = [
+        'DELEGADO_FESTEJOS', 'PRESIDENTE', 'PRESIDENTE_INFANTIL', 'VICESECRETARIO',
+        'DELEGADO_PROTOCOLO', 'FALLERA_MAYOR_INFANTIL', 'VICEPRESIDENTE_1', 'TESORERO',
+        'VICEPRESIDENTE_2', 'DELEGADO_CULTURA', 'FALLERA_MAYOR', 'DELEGADO_INFANTILES',
+        'SECRETARIO', 'ABANDERADO_INFANTIL',
+    ];
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
     #[Groups(['entidad_cargo:read'])]
@@ -148,16 +155,9 @@ class EntidadCargo
         // Business rule: for TipoEntidad 'falla' only a restricted set of CargoMaster codes are allowed.
         // If entidad is set and its tipoEntidad code equals 'falla', enforce allowed cargoMaster codes.
         if ($hasCargoMaster && $this->entidad?->getTipoEntidad()?->getCodigo() === 'falla') {
-            $allowed = [
-                'DELEGADO_FESTEJOS', 'PRESIDENTE', 'PRESIDENTE_INFANTIL', 'VICESECRETARIO',
-                'DELEGADO_PROTOCOLO', 'FALLERA_MAYOR_INFANTIL', 'VICEPRESIDENTE_1', 'TESORERO',
-                'VICEPRESIDENTE_2', 'DELEGADO_CULTURA', 'FALLERA_MAYOR', 'DELEGADO_INFANTILES',
-                'SECRETARIO', 'ABANDERADO_INFANTIL'
-            ];
-
             $codigo = $this->cargoMaster?->getCodigo();
-            if ($codigo === null || !in_array($codigo, $allowed, true)) {
-                $context->buildViolation('Para tipo entidad "falla" sólo están permitidos cargos oficiales: ' . implode(', ', $allowed))
+            if ($codigo === null || !in_array($codigo, self::CARGOS_OFICIALES_FALLA, true)) {
+                $context->buildViolation('Para tipo entidad "falla" sólo están permitidos cargos oficiales: ' . implode(', ', self::CARGOS_OFICIALES_FALLA))
                     ->atPath('cargoMaster')
                     ->addViolation();
             }

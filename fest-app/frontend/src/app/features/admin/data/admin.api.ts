@@ -170,7 +170,7 @@ export class AdminApi {
     );
   }
 
-  getEntidadCargos(tipoPersona?: CargoTipoPersona): Observable<EntidadCargo[]> {
+  getEntidadCargos(tipoPersona?: CargoTipoPersona, entidadId?: string): Observable<EntidadCargo[]> {
     let params = new HttpParams()
       .set('order[orden]', 'asc')
       .set('order[cargo.ordenJerarquico]', 'asc')
@@ -178,6 +178,9 @@ export class AdminApi {
 
     if (tipoPersona) {
       params = params.set('tipoPersona', tipoPersona);
+    }
+    if (entidadId) {
+      params = params.set('entidad', `/api/entidads/${entidadId}`);
     }
 
     return this.http
@@ -271,10 +274,15 @@ export class AdminApi {
     );
   }
 
-  getTipoEntidadCargos(): Observable<TipoEntidadCargo[]> {
+  getTipoEntidadCargos(tipoEntidadId: string): Observable<TipoEntidadCargo[]> {
+    const params = new HttpParams()
+      .set('tipoEntidad', `/api/tipo_entidads/${tipoEntidadId}`)
+      .set('activo', true)
+      .set('pagination', false);
     return this.http
       .get<ApiCollection<TipoEntidadCargo> | TipoEntidadCargo[]>(
-        `${environment.apiUrl}/tipo_entidad_cargos`
+        `${environment.apiUrl}/tipo_entidad_cargos`,
+        { params }
       )
       .pipe(
         map((response) =>

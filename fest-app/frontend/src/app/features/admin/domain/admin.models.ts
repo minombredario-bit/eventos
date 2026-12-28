@@ -132,11 +132,18 @@ export function isTipoRelacion(value: string): value is TipoRelacion {
 export interface Entidad {
   id?: string;
   nombre?: string;
+  tipoEntidad?: TipoEntidad | string | null;
   emailContacto?: string;
   telefono?: string | null;
   direccion?: string | null;
   textoLopd?: string | null;
   logo?: string | null;
+}
+
+export interface TipoEntidad {
+  id: string;
+  codigo?: string;
+  nombre?: string;
 }
 
 export type TipoPersona = 'infantil' | 'cadete' | 'adulto';
@@ -173,12 +180,6 @@ export interface EntidadCargo {
   esRepresentativo?: boolean;
   ordenJerarquicoVisible?: number;
   aniosComputables?: number;
-}
-
-export interface TipoEntidadCargo {
-  id: string;
-  cargoMaster: CargoMaster;
-  activo?: boolean;
 }
 
 export interface Cargo {

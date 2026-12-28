@@ -53,17 +53,10 @@ final class EntidadCargoFixtures extends Fixture implements DependentFixtureInte
         $cargoMasters = $cargoMasterRepo->findAll();
 
         // If entidad is of type 'falla', only create EntidadCargo for the allowed CargoMaster codes.
-        $allowedForFalla = [
-            'DELEGADO_FESTEJOS', 'PRESIDENTE', 'PRESIDENTE_INFANTIL', 'VICESECRETARIO',
-            'DELEGADO_PROTOCOLO', 'FALLERA_MAYOR_INFANTIL', 'VICEPRESIDENTE_1', 'TESORERO',
-            'VICEPRESIDENTE_2', 'DELEGADO_CULTURA', 'FALLERA_MAYOR', 'DELEGADO_INFANTILES',
-            'SECRETARIO', 'ABANDERADO_INFANTIL'
-        ];
-
         foreach ($cargoMasters as $cargoMaster) {
             $codigoMaster = $cargoMaster->getCodigo() ?? strtolower($cargoMaster->getNombre());
 
-            if ($entidad->getTipoEntidad()?->getCodigo() === 'falla' && !in_array($codigoMaster, $allowedForFalla, true)) {
+            if ($entidad->getTipoEntidad()?->getCodigo() === 'falla' && !in_array($codigoMaster, EntidadCargo::CARGOS_OFICIALES_FALLA, true)) {
                 // skip cargoMasters not allowed for 'falla'
                 continue;
             }

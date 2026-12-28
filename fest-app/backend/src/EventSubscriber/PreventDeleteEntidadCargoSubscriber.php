@@ -46,14 +46,7 @@ final class PreventDeleteEntidadCargoSubscriber implements EventSubscriberInterf
 
         // If entity is of type 'falla' and the cargoMaster code is one of the official ones,
         // prevent deletion through an explicit exception.
-        $protected = [
-            'DELEGADO_FESTEJOS', 'PRESIDENTE', 'PRESIDENTE_INFANTIL', 'VICESECRETARIO',
-            'DELEGADO_PROTOCOLO', 'FALLERA_MAYOR_INFANTIL', 'VICEPRESIDENTE_1', 'TESORERO',
-            'VICEPRESIDENTE_2', 'DELEGADO_CULTURA', 'FALLERA_MAYOR', 'DELEGADO_INFANTILES',
-            'SECRETARIO', 'ABANDERADO_INFANTIL'
-        ];
-
-        if ($tipoCodigo === 'falla' && in_array($cargoMaster->getCodigo(), $protected, true)) {
+        if ($tipoCodigo === 'falla' && in_array($cargoMaster->getCodigo(), EntidadCargo::CARGOS_OFICIALES_FALLA, true)) {
             throw new BadRequestHttpException('No está permitido eliminar cargos oficiales para entidades de tipo "falla".');
         }
     }

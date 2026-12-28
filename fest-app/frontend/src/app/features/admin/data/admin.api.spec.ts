@@ -31,5 +31,25 @@ describe('AdminApi exportarUsuariosExcel', () => {
       req.flush(new Blob());
       http.verify();
     });
+
+    describe('AdminApi cargos de entidad', () => {
+      it('solicita solo las relaciones activas del tipo seleccionado sin paginación', () => {
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        const api = TestBed.inject(AdminApi);
+        const http = TestBed.inject(HttpTestingController);
+        let cargos: unknown;
+
+        api.getTipoEntidadCargos('tipo-falla').subscribe((items) => cargos = items);
+
+        const req = http.expectOne(r => r.url.endsWith('/tipo_entidad_cargos'));
+        expect(req.request.params.get('tipoEntidad')).toBe('/api/tipo_entidads/tipo-falla');
+        expect(req.request.params.get('activo')).toBe('true');
+        expect(req.request.params.get('pagination')).toBe('false');
+        const relations = [{ id: '1', cargoMaster: { id: 'cargo', nombre: 'Presidente' } }];
+        req.flush({ member: relations });
+        expect(cargos).toEqual(relations);
+        http.verify();
+      });
+    });
   }
 });

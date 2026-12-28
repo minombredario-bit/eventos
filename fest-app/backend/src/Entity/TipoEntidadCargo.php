@@ -2,6 +2,9 @@
 
 namespace App\Entity;
 
+use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
+use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
@@ -26,9 +29,12 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(security: "is_granted('ROLE_ADMIN_ENTIDAD')"),
         new Patch(security: "is_granted('ROLE_ADMIN_ENTIDAD')"),
     ],
+    paginationClientEnabled: true,
     normalizationContext: ['groups' => ['tipo_entidad_cargo:read']],
     denormalizationContext: ['groups' => ['tipo_entidad_cargo:write']]
 )]
+#[ApiFilter(SearchFilter::class, properties: ['tipoEntidad' => 'exact'])]
+#[ApiFilter(BooleanFilter::class, properties: ['activo'])]
 #[ORM\Entity(repositoryClass: TipoEntidadCargoRepository::class)]
 #[ORM\Table(name: 'tipo_entidad_cargo')]
 #[ORM\UniqueConstraint(name: 'uniq_tipo_entidad_cargo', columns: ['tipo_entidad_id', 'cargo_master_id'])]

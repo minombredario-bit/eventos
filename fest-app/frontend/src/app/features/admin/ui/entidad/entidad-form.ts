@@ -5,7 +5,7 @@ import { QuillModule } from 'ngx-quill';
 import { AdminApi } from '../../data/admin.api';
 import { Entidad, EntidadCargo, CargoMaster } from '../../domain/admin.models';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subscription, switchMap, tap } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { MobileHeader } from '../../../shared/components/mobile-header/mobile-header';
@@ -29,6 +29,7 @@ export class AdminEntidadForm {
   private readonly translate   = inject(TranslateService);
   private readonly router      = inject(Router);
   private readonly authService = inject(AuthService);
+  private cargosSubscription?: Subscription;
 
   // ── State ──────────────────────────────────────────────────────────────────
 
@@ -129,6 +130,10 @@ export class AdminEntidadForm {
   }
 
   protected selectEntidad(id: string | null): void {
+    this.cargosSubscription?.unsubscribe();
+    this.availableCargoMasters.set([]);
+    this.entidadCargos.set([]);
+    this.selectedCargoMasterIds.set(new Set());
     this.selectedEntidadId.set(id);
 
     const entidad = this.entidades().find((e) => e.id === id) ?? null;
@@ -191,9 +196,16 @@ export class AdminEntidadForm {
   private loadCargosData(): void {
     this.loadingCargos.set(true);
 
-    forkJoin({
-      cargosEntidad: this.adminApi.getEntidadCargos(),
-      tipoEntidadCargos: this.adminApi.getTipoEntidadCargos(),
+    const tipoEntidad = this.selectedEntidad()?.tipoEntidad;
+    const tipoEntidadId = typeof tipoEntidad === 'string'
+      ? tipoEntidad.split('/').filter(Boolean).pop() ?? null
+      : tipoEntidad?.id ?? null;
+
+    this.cargosSubscription = forkJoin({
+      cargosEntidad: this.adminApi.getEntidadCargos(undefined, this.selectedEntidadId() ?? undefined),
+      tipoEntidadCargos: tipoEntidadId
+        ? this.adminApi.getTipoEntidadCargos(tipoEntidadId)
+        : of([]),
     })
       .pipe(
         finalize(() => this.loadingCargos.set(false)),
@@ -204,6 +216,7 @@ export class AdminEntidadForm {
           this.entidadCargos.set(cargosEntidad);
 
           const masters = tipoEntidadCargos
+            .filter((tec) => tec.activo !== false)
             .map((tec) => tec.cargoMaster)
             .filter((cm): cm is CargoMaster => !!cm && !!cm.id);
 

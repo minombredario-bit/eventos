@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\DataFixtures;
 
 use App\Entity\CargoMaster;
+use App\Entity\EntidadCargo;
 use App\Entity\TipoEntidad;
 use App\Entity\TipoEntidadCargo;
 use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 use Doctrine\Persistence\ObjectManager;
 
-final class TipoEntidadCargoFixtures extends Fixture
+final class TipoEntidadCargoFixtures extends Fixture implements DependentFixtureInterface
 {
     public function load(ObjectManager $manager): void
     {
@@ -31,6 +33,15 @@ final class TipoEntidadCargoFixtures extends Fixture
                     'tipoEntidad' => $tipoEntidad,
                     'cargoMaster' => $cargoMaster,
                 ]);
+
+                $codigo = $cargoMaster->getCodigo();
+                if ($tipoEntidad->getCodigo() === 'falla'
+                    && ($codigo === null || !in_array(strtoupper($codigo), EntidadCargo::CARGOS_OFICIALES_FALLA, true))) {
+                    if ($tipoEntidadCargo instanceof TipoEntidadCargo) {
+                        $tipoEntidadCargo->setActivo(false);
+                    }
+                    continue;
+                }
 
                 if (!$tipoEntidadCargo instanceof TipoEntidadCargo) {
                     $tipoEntidadCargo = new TipoEntidadCargo();
