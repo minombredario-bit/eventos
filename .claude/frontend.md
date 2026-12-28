@@ -195,6 +195,8 @@ export interface InscripcionRequest {
 
 Crear en `src/app/core/api/`. Usar `HttpClient` con `inject()`.
 
+En los GET, no enviar la entidad ni el tipo de entidad cuando el backend pueda obtenerlos del usuario autenticado. `ApiExtensionPlatform` aplica el filtrado de acceso y los voters deciden las operaciones permitidas; el frontend no debe sustituir esas comprobaciones.
+
 ```typescript
 // src/app/core/api/evento.service.ts
 

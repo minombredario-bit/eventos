@@ -284,6 +284,12 @@ public function validar(Usuario $usuario, EntityManagerInterface $em): JsonRespo
 
 ## Seguridad y voters
 
+El contexto de entidad y tipo de entidad se obtiene del usuario autenticado en el backend. No exigir que el cliente envíe esos datos en los GET cuando ya se pueden deducir de la sesión.
+
+Aplicar el aislamiento y los filtros correspondientes en `src/ApiPlatform/Doctrine/Extension/ApiExtensionPlatform.php`, tanto para colecciones como para recursos individuales. No confiar en identificadores o filtros enviados por el cliente para autorizar el acceso; contemplar expresamente los permisos de superadministrador y denegar el acceso cuando falte el contexto necesario.
+
+Usar los voters de `src/Security/Voter/` para decidir qué operaciones puede realizar el usuario sobre cada recurso, comprobando roles, pertenencia a la entidad y reglas de negocio. El filtrado de consultas y los voters se complementan: ninguno sustituye al otro. Cubrir con tests el acceso permitido, el denegado y el acceso entre entidades.
+
 Crear voters en `src/Security/Voter/`:
 
 - `EntidadVoter` — verifica que el recurso pertenece a la entidad del admin autenticado
