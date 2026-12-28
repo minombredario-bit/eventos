@@ -9,6 +9,7 @@ use App\Entity\Usuario;
 use App\Enum\EstadoReservaCasal as Estado;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,22 +27,38 @@ final class ReservaCasalController extends AbstractController
     }
 
     #[Route('', methods: ['GET'])]
-    public function listar(#[CurrentUser] Usuario $usuario): JsonResponse
+    public function listar(#[CurrentUser] Usuario $usuario, Request $request): JsonResponse
     {
         if (!$usuario->puedeAcceder()) {
             throw $this->createAccessDeniedException();
         }
         $admin = $this->isGranted('ROLE_ADMIN_ENTIDAD');
+        $vista = $request->query->getString('vista');
+        if (!in_array($vista, ['', 'calendario', 'solicitudes'], true)) {
+            return new JsonResponse(['message' => 'Vista de reservas no válida.'], 422);
+        }
         $query = $this->em->createQueryBuilder()
             ->select('r', 'u')->from(ReservaCasal::class, 'r')->join('r.solicitante', 'u')
-            ->where('r.fecha >= :hoy')
-            ->setParameter('hoy', $this->ahora()->format('Y-m-d'))
             ->orderBy('r.fecha')->addOrderBy('r.inicio');
+        if ($vista === 'calendario') {
+            $desde = $request->query->getString('desde');
+            $hasta = $request->query->getString('hasta');
+            if (!ReservaCasal::fechaValida($desde) || !ReservaCasal::fechaValida($hasta) || $desde > $hasta) {
+                return new JsonResponse(['message' => 'Indica un intervalo de fechas válido.'], 422);
+            }
+            $query->andWhere('r.fecha BETWEEN :desde AND :hasta AND r.estado = :aprobada')
+                ->setParameter('desde', $desde)->setParameter('hasta', $hasta)
+                ->setParameter('aprobada', Estado::Aprobada->value);
+        } elseif ($vista === '') {
+            $query->andWhere('r.fecha >= :hoy')->setParameter('hoy', $this->ahora()->format('Y-m-d'));
+        }
         $global = $this->isGranted('ROLE_SUPERADMIN');
         if (!$global) {
             $query->andWhere('r.entidad = :entidad')->setParameter('entidad', $usuario->getEntidad());
         }
-        if (!$admin) {
+        if (!$admin && $vista === 'solicitudes') {
+            $query->andWhere('r.solicitante = :usuario')->setParameter('usuario', $usuario);
+        } elseif (!$admin && $vista === '') {
             $query->andWhere('r.solicitante = :usuario OR r.estado = :aprobada')
                 ->setParameter('usuario', $usuario)->setParameter('aprobada', Estado::Aprobada->value);
         }
@@ -56,7 +73,43 @@ final class ReservaCasalController extends AbstractController
             ];
         }
 
-        return new JsonResponse(['admin' => $admin, 'items' => $items]);
+        return new JsonResponse(['admin' => $admin, 'items' => $items], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    #[Route('/disponibilidad', methods: ['GET'])]
+    public function disponibilidad(#[CurrentUser] Usuario $usuario, Request $request): JsonResponse
+    {
+        if (!$usuario->puedeAcceder()) {
+            throw $this->createAccessDeniedException();
+        }
+        $fecha = $request->query->getString('fecha');
+        if (!ReservaCasal::fechaValida($fecha)) {
+            return new JsonResponse(['message' => 'Indica una fecha válida.'], 422);
+        }
+        // La solicitud siempre se realiza para la entidad del usuario, también en el caso del superadmin.
+        $reservas = $this->em->createQueryBuilder()
+            ->select('r')->from(ReservaCasal::class, 'r')
+            ->where('r.entidad = :entidad AND r.fecha = :fecha')
+            ->andWhere('r.estado = :aprobada OR (r.estado = :pendiente AND r.solicitante = :usuario)')
+            ->setParameter('entidad', $usuario->getEntidad())->setParameter('fecha', $fecha)
+            ->setParameter('aprobada', Estado::Aprobada->value)->setParameter('pendiente', Estado::Pendiente->value)
+            ->setParameter('usuario', $usuario)->orderBy('r.inicio')
+            ->getQuery()->getResult();
+        $ocupadas = [];
+        $pendientesPropias = [];
+        foreach ($reservas as $reserva) {
+            $franja = ['inicio' => $reserva->inicio, 'fin' => $reserva->fin];
+            if ($reserva->estado === Estado::Aprobada) {
+                $ocupadas[] = $franja;
+            } else {
+                $pendientesPropias[] = $franja;
+            }
+        }
+
+        return new JsonResponse([
+            'fecha' => $fecha, 'ahora' => $this->ahora()->format(\DateTimeInterface::ATOM),
+            'ocupadas' => $ocupadas, 'pendientesPropias' => $pendientesPropias,
+        ], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route('', methods: ['POST'])]
@@ -75,6 +128,9 @@ final class ReservaCasalController extends AbstractController
 
         return $this->em->wrapInTransaction(function () use ($usuario, $fecha, $inicio, $fin) {
             $this->em->lock($usuario->getEntidad(), LockMode::PESSIMISTIC_WRITE);
+            if (!ReservaCasal::horarioValido($fecha, $inicio, $fin, $this->ahora())) {
+                return new JsonResponse(['message' => 'Ya ha pasado la hora de inicio.'], 422);
+            }
             $reserva = new ReservaCasal($usuario, new \DateTimeImmutable($fecha), $inicio, $fin);
             if ($this->hayConflicto($reserva)) {
                 return $this->conflicto();
@@ -133,7 +189,9 @@ final class ReservaCasalController extends AbstractController
             ->select('r')->from(ReservaCasal::class, 'r')
             ->where('r.entidad = :entidad AND r.fecha = :fecha')
             ->setParameter('entidad', $reserva->entidad)->setParameter('fecha', $reserva->fecha)
-            ->getQuery()->setLockMode(LockMode::PESSIMISTIC_WRITE)->getResult();
+            ->getQuery()->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            // Una entidad ya hidratada no debe conservar un estado anterior a la espera del bloqueo.
+            ->setHint(Query::HINT_REFRESH, true)->getResult();
         foreach ($reservas as $otra) {
             if ($otra !== $reserva && $otra->bloquea($reserva->inicio, $reserva->fin, $reserva->solicitante)) {
                 return true;

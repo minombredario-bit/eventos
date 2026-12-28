@@ -8,9 +8,15 @@
   <div #contentScroll class="content">
     <article class="panel intro hide-mobile" aria-label="Resumen de inicio">
       <p class="eyebrow">Agenda fallera</p>
-      <h2>Consulta próximos eventos y elige un día para ver disponibilidad.</h2>
-      <p class="supporting-copy">Vista mensual con marcadores por día y detalle de la fecha seleccionada.</p>
+      <h2>Todos tus encuentros, en un mismo lugar.</h2>
+      <p class="supporting-copy">Consulta los eventos y las reservas confirmadas del casal en tu agenda.</p>
     </article>
+
+    <a class="panel casal-entry" routerLink="/eventos/casal">
+      <span class="casal-entry-icon" aria-hidden="true">⌂</span>
+      <span><strong>Reservar casal</strong><span>Consulta disponibilidad, elige fecha y sigue tus solicitudes.</span></span>
+      <span class="casal-entry-arrow" aria-hidden="true">↗</span>
+    </a>
 
     <article
       #selectedDayPanel
@@ -19,19 +25,22 @@
     >
       <header class="selected-header">
         <h2>{{ selectedDateLabel() }}</h2>
-        @if (selectedDayEvents().length || !fechasCasal().includes(selectedDateKey())) {
+        @if (selectedDayEvents().length || !selectedDayAgenda().length) {
           <span class="day-state" [class]="'day-state ' + selectedDayState()">{{ dayStateLabel(selectedDayState()) }}</span>
         }
       </header>
 
-      @if (selectedDayEvents().length) {
-        @for (event of selectedDayEvents(); track event.id) {
-          <app-event-card [event]="event" />
+      @if (selectedDayAgenda().length) {
+        @for (item of selectedDayAgenda(); track item.key) {
+          @if (item.kind === 'evento') {
+            <app-event-card [event]="item.event" />
+          } @else {
+            <app-reserva-casal-card [reserva]="item.reserva" [gestion]="casalAdmin()" />
+          }
         }
-      } @else if (!fechasCasal().includes(selectedDateKey())) {
-        <p class="empty-copy">No hay eventos para esta fecha.</p>
+      } @else {
+        <p class="empty-copy">No hay eventos ni reservas confirmadas para esta fecha.</p>
       }
-      <app-casal [hidden]="selectedDateKey() < hoy" [fecha]="selectedDateKey()" (fechas)="fechasCasal.set($event)" />
     </article>
 
     <article class="panel calendar" aria-label="Calendario de eventos">
@@ -55,7 +64,7 @@
             [class.outside]="!cell.isCurrentMonth"
             [class.has-event]="cell.hasEvents"
             [class.casal]="fechasCasal().includes(cell.key)"
-            [attr.aria-label]="(cell.date | date:'dd/MM/yyyy') + (fechasCasal().includes(cell.key) ? ', reserva o solicitud del casal' : '')"
+            [attr.aria-label]="(cell.date | date:'dd/MM/yyyy') + (cell.hasEvents ? ', con eventos' : '') + (fechasCasal().includes(cell.key) ? ', casal reservado' : '')"
             [class.selected]="isSelected(cell.key)"
             (click)="pickDate(cell)"
           >
@@ -65,21 +74,27 @@
         }
       </div>
       @if (fechasCasal().length) {
-        <p class="supporting-copy">La línea naranja indica una reserva o solicitud del casal.</p>
+        <p class="supporting-copy">Punto: evento · Línea: reserva confirmada del casal.</p>
       }
+      @if (casalLoading()) { <p class="supporting-copy" role="status">Consultando reservas…</p> }
+      @if (casalError()) { <p class="supporting-copy" role="alert">{{ casalError() }}</p> }
     </article>
 
     <article class="panel upcoming">
-      <h2>Próximos eventos</h2>
+      <h2>Próximos encuentros</h2>
       @if (loading()) {
         <p class="empty-copy">Cargando eventos...</p>
       } @else if (errorMessage()) {
         <p class="empty-copy" role="alert">{{ errorMessage() }}</p>
-      } @else if (upcomingEvents().length === 0) {
+      } @else if (upcomingAgenda().length === 0) {
         <p class="empty-copy">No hay eventos próximos dentro de la ventana actual.</p>
       } @else {
-        @for (event of upcomingEvents(); track event.id) {
-          <app-event-card [event]="event" />
+        @for (item of upcomingAgenda(); track item.key) {
+          @if (item.kind === 'evento') {
+            <app-event-card [event]="item.event" />
+          } @else {
+            <app-reserva-casal-card [reserva]="item.reserva" [gestion]="casalAdmin()" />
+          }
         }
       }
     </article>

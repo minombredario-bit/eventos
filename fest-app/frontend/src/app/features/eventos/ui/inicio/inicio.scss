@@ -58,8 +58,8 @@
   }
 
   .month-nav {
-    min-height: 40px;
-    min-width: 40px;
+    min-height: 44px;
+    min-width: 44px;
     border: 1.5px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--surface);
@@ -93,7 +93,7 @@
 
 .grid button {
   position: relative;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: var(--radius-md);
   border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
   background: var(--surface);
@@ -141,8 +141,23 @@
 }
 
 .selected-day h2 { margin: 0; }
-app-casal[hidden] { display: none; }
-.grid button.casal { box-shadow: inset 0 -4px #d97706; }
+.grid button.casal { box-shadow: inset 0 -3px var(--brand-accent); }
+
+.casal-entry {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  text-decoration: none;
+  color: var(--brand-ink);
+  padding-block: .85rem;
+  background: var(--surface-soft);
+  > span:nth-child(2) { flex: 1; display: grid; gap: .2rem; }
+  strong { font-size: 1rem; }
+  span span { color: var(--text-secondary); font-size: .82rem; line-height: 1.4; }
+  &:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
+}
+.casal-entry-icon { font-size: 1.8rem; color: var(--brand-accent); }
+.casal-entry-arrow { font-size: 1.3rem; }
 
 .selected-header {
   display: flex;
@@ -185,6 +200,7 @@ app-event-card { display: block; }
 
   // Ocupan las dos columnas
   .intro,
+  .casal-entry,
   .selected-day { grid-column: 1 / -1; }
 
   // calendar y upcoming van uno al lado del otro (columna 1 y 2)

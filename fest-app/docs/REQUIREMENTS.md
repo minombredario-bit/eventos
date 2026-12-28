@@ -665,7 +665,8 @@ POST /api/eventos/42/inscribirme
 | Registro paso 2 | Datos personales, contraseña |
 | Pendiente de validación | Pantalla informativa si no hay coincidencia en censo |
 | Login | Email y contraseña |
-| Inicio | Calendario mensual con eventos marcados |
+| Inicio | Calendario mensual con eventos y reservas confirmadas del casal; acceso independiente para reservar |
+| Reservas del casal | Elección de fecha y horario, disponibilidad y seguimiento de solicitudes propias |
 | Listado de eventos | Próximos, con inscripción abierta, mis reservas |
 | Detalle de evento | Info, actividades, plazo, botón inscribirse |
 | Selección de asistentes | Selector por persona y por franja (almuerzo/comida/merienda/cena), con bloqueo de actividades incompatibles y bloqueo por línea pagada |
@@ -702,6 +703,18 @@ POST /api/eventos/42/inscribirme
 | Historial de importaciones | Fecha, usuario, entradas procesadas |
 | Código de registro | Ver, copiar, regenerar |
 | Asignación de admins | Vincular usuarios como admin de colectivo |
+
+### 8.4 Reservas del casal
+
+- La pantalla `/eventos/casal` no hereda la fecha seleccionada en la agenda. Permite elegir cualquier fecha futura, hora de inicio y hora de fin dentro del mismo día, en `Europe/Madrid`.
+- Antes de enviar se consulta `GET /api/reservas_casal/disponibilidad?fecha=YYYY-MM-DD`. Solo devuelve franjas confirmadas de la entidad del usuario y sus propias solicitudes pendientes, sin identidades. No se permite enviar si falla esta consulta.
+- Una solicitud permanece pendiente hasta que un administrador de entidad la aprueba. Las pendientes de otras personas no bloquean la disponibilidad ni aparecen como confirmadas; la aprobación vuelve a comprobar conflictos. Las pendientes propias impiden solicitudes duplicadas solapadas.
+- Los eventos generales no bloquean automáticamente el casal: `Evento.lugar` es texto libre, no un recurso vinculado a `ReservaCasal`. No se infiere la ocupación a partir del nombre del lugar.
+- Las franjas son intervalos con fin exclusivo: una reserva puede empezar justo cuando termina otra. Se rechazan fechas inexistentes, horarios pasados o invertidos y solapamientos con confirmadas. La entidad se bloquea dentro de la transacción para serializar solicitudes y aprobaciones concurrentes; la lectura bloqueante refresca entidades ya cargadas.
+- `GET /api/reservas_casal?vista=calendario&desde=YYYY-MM-DD&hasta=YYYY-MM-DD` devuelve solo aprobadas dentro del intervalo, incluidas fechas pasadas. La agenda muestra horario y detalles desplegables, sin nombres de solicitantes salvo para administradores autorizados.
+- `GET /api/reservas_casal?vista=solicitudes` permite consultar el historial propio, también rechazadas y canceladas. Los administradores pueden gestionar las solicitudes de su entidad y el superadministrador conserva su alcance global. La disponibilidad para una nueva solicitud siempre corresponde a su propia entidad.
+- Se conservan los estados `pendiente`, `aprobada`, `rechazada` y `cancelada`, y los endpoints `POST /api/reservas_casal` y `POST /api/reservas_casal/{id}/{aprobar|rechazar|cancelar}`. El titular puede cancelar solicitudes propias pendientes o aprobadas; la entidad puede aprobar/rechazar pendientes y cancelar aprobadas. No se eliminan reservas.
+- Las lecturas se renuevan tras cada cambio, al recuperar el foco o la visibilidad y cada 30 segundos mientras la pantalla está visible. Los errores se muestran explícitamente y se reintentan automáticamente. La comprobación previa es orientativa: el backend es la autoridad final.
 
 ---
 

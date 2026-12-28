@@ -18,6 +18,9 @@ final class ReservaCasalTest extends TestCase
         self::assertFalse(ReservaCasal::horarioValido('2027-02-29', '12:00', '13:00', $ahora));
         self::assertFalse(ReservaCasal::horarioValido('2027-02-02', '12:00', '12:00', $ahora));
         self::assertFalse(ReservaCasal::horarioValido('2027-02-02', '12:00', '10:00', $ahora));
+        self::assertFalse(ReservaCasal::horarioValido('2027-02-02', '24:00', '25:00', $ahora));
+        self::assertFalse(ReservaCasal::horarioValido('2027-03-28', '02:30', '04:00', $ahora));
+        self::assertTrue(ReservaCasal::horarioValido('2028-02-29', '12:00', '14:00', $ahora));
     }
 
     public function testSolapamientos(): void
@@ -34,5 +37,7 @@ final class ReservaCasalTest extends TestCase
         self::assertFalse($r->bloquea('14:00', '15:00', $b));
         $r->estado = EstadoReservaCasal::Cancelada;
         self::assertFalse($r->bloquea('12:00', '14:00', $a));
+        $r->estado = EstadoReservaCasal::Rechazada;
+        self::assertFalse($r->bloquea('12:00', '14:00', $b));
     }
 }

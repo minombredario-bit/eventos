@@ -56,6 +56,11 @@ export const routes: Routes = [
           import('./features/eventos/ui/inicio/inicio').then((m) => m.Inicio),
       },
       {
+        path: 'casal',
+        loadComponent: () =>
+          import('./features/eventos/ui/casal/casal').then((m) => m.Casal),
+      },
+      {
         path: 'inscripciones',
         loadComponent: () =>
           import('./features/eventos/ui/inscripciones/inscripciones').then((m) => m.Inscripciones),

@@ -1,0 +1,124 @@
+<section class="screen">
+  <app-mobile-header title="Reservas del casal" />
+  <div class="content casal-content">
+    <header class="casal-intro">
+      <a routerLink="/eventos/inicio" class="back-link">‹ Volver a la agenda</a>
+      <p class="eyebrow">Un espacio para compartir</p>
+      <h1>Tu próximo encuentro,<br>en el casal.</h1>
+      <p>Elige cuándo, consulta los horarios y envía tu solicitud. Tu entidad se encarga de confirmarla.</p>
+      <button type="button" class="section-jump" (click)="showRequests()">{{ admin() ? 'Gestionar solicitudes' : 'Ver mis solicitudes' }} <span aria-hidden="true">↓</span></button>
+    </header>
+
+    @if (successMessage()) { <p class="notice success" role="status">{{ successMessage() }}</p> }
+    @if (errorMessage()) { <p class="notice error" role="alert">{{ errorMessage() }}</p> }
+
+    <section class="panel booking" aria-labelledby="booking-title">
+      <header class="section-heading">
+        <span class="step" aria-hidden="true">01</span>
+        <div><h2 id="booking-title">Encuentra tu horario</h2><p>Cualquier fecha futura. Sin depender de la agenda.</p></div>
+      </header>
+      <form [formGroup]="form" (ngSubmit)="solicitar()">
+        <label for="casal-fecha">Fecha de la reserva</label>
+        <input id="casal-fecha" type="date" formControlName="fecha" [min]="minDate()" required aria-describedby="casal-zone">
+        <p id="casal-zone" class="field-help">Horario peninsular · Europe/Madrid · Inicio y fin en el mismo día.</p>
+
+        <div class="availability" aria-live="polite" [attr.aria-busy]="availabilityLoading()">
+          @if (availabilityLoading() && !availability()) {
+            <p class="loading-copy">Comprobando disponibilidad…</p>
+          } @else if (availabilityError()) {
+            <p class="error" role="alert">{{ availabilityError() }}</p>
+          } @else if (availability(); as data) {
+            <h3>Disponibilidad · {{ data.fecha | date:'d MMM' }}</h3>
+            @if (data.ocupadas.length) {
+              <p class="slot-label">Reservas confirmadas</p>
+              <ul class="slots occupied">
+                @for (slot of data.ocupadas; track $index) { <li>{{ slot.inicio }} – {{ slot.fin }} <span>Ocupado</span></li> }
+              </ul>
+            }
+            @if (data.pendientesPropias.length) {
+              <p class="slot-label">Tus solicitudes pendientes</p>
+              <ul class="slots pending">
+                @for (slot of data.pendientesPropias; track $index) { <li>{{ slot.inicio }} – {{ slot.fin }} <span>Sin confirmar</span></li> }
+              </ul>
+            }
+            @if (freeSlots().length) {
+              <p class="slot-label">Franjas que puedes solicitar</p>
+              <ul class="slots free">
+                @for (slot of freeSlots(); track $index) {
+                  <li><button type="button" (click)="selectSlot(slot)" [attr.aria-label]="'Usar franja disponible de ' + slot.inicio + ' a ' + slot.fin">{{ slot.inicio }} – {{ slot.fin }}</button></li>
+                }
+              </ul>
+              <p class="field-help">Puedes elegir una franja y ajustar las horas a continuación.</p>
+            } @else {
+              <p>No quedan franjas disponibles para solicitar en esta fecha.</p>
+            }
+            <p class="field-help">Las solicitudes de otras personas no bloquean el horario hasta su aprobación. La disponibilidad se actualiza automáticamente y se comprueba al enviar.</p>
+          } @else {
+            <p>Selecciona una fecha para ver los horarios disponibles.</p>
+          }
+        </div>
+
+        <div class="time-fields">
+          <div><label for="casal-inicio">Hora de inicio</label><input id="casal-inicio" type="time" formControlName="inicio" required aria-describedby="casal-selection"></div>
+          <div><label for="casal-fin">Hora de fin</label><input id="casal-fin" type="time" formControlName="fin" required aria-describedby="casal-selection"></div>
+        </div>
+        <div id="casal-selection" class="selection-feedback" aria-live="polite">
+          @if (selectionIssue()) { <p class="error">{{ selectionIssue() }}</p> }
+          @else if (canSubmit()) { <p class="available-copy">Horario disponible para solicitar. Pendiente de aprobación por la entidad.</p> }
+        </div>
+        <button type="submit" class="primary-button" [disabled]="!canSubmit()">{{ updating() ? 'Guardando…' : 'Enviar solicitud' }} <span aria-hidden="true">↗</span></button>
+      </form>
+    </section>
+
+    <section #requestsPanel class="panel requests" aria-labelledby="requests-title" tabindex="-1">
+      <header class="section-heading">
+        <span class="step" aria-hidden="true">02</span>
+        <div><h2 id="requests-title">{{ view() === 'gestion' ? 'Solicitudes de la entidad' : 'Mis solicitudes' }}</h2><p>El estado de cada encuentro, de un vistazo.</p></div>
+      </header>
+      @if (admin()) {
+        <div class="view-switch" role="group" aria-label="Solicitudes que se muestran">
+          <button type="button" [attr.aria-pressed]="view() === 'propias'" (click)="view.set('propias')">Las mías</button>
+          <button type="button" [attr.aria-pressed]="view() === 'gestion'" (click)="view.set('gestion')">Gestionar <span>{{ pendingCount() }}</span></button>
+        </div>
+      }
+      @if (loading()) {
+        <p class="loading-copy" role="status">Cargando solicitudes…</p>
+      } @else if (listError()) {
+        <p class="error" role="alert">{{ listError() }}</p>
+      } @else if (!visibleItems().length) {
+        <div class="empty-state"><h3>Aún no hay solicitudes</h3><p>Cuando envíes una, podrás seguir su estado aquí.</p></div>
+      } @else {
+        <div class="request-list">
+          @for (r of visibleItems(); track r.id) {
+            <article class="request-card" [id]="'casal-reserva-' + r.id" tabindex="-1">
+              <header><span class="status" [class]="'status ' + r.estado">{{ statusLabels[r.estado] }}</span><span class="request-id">#{{ r.id }}</span></header>
+              <h3>{{ r.fecha | date:'EEEE, d MMMM y' }}</h3>
+              <p class="request-time">{{ r.inicio }} – {{ r.fin }}</p>
+              @if (r.entidad) { <p>{{ r.entidad }}</p> }
+              @if (view() === 'gestion' && r.solicitante) { <p>{{ r.solicitante }}{{ r.propia ? ' · Tú' : '' }}</p> }
+              @if (r.estado === 'pendiente') { <p class="field-help">No es una reserva confirmada. La entidad debe aprobarla.</p> }
+              @if ((admin() || r.propia) && (r.estado === 'pendiente' || r.estado === 'aprobada')) {
+                <div class="request-actions">
+                  @if (canApprove(r)) { <button type="button" class="approve" [disabled]="updating()" (click)="confirmar(r, 'aprobar')">Aprobar</button> }
+                  @if (admin() && r.estado === 'pendiente') { <button type="button" [disabled]="updating()" (click)="confirmar(r, 'rechazar')">Rechazar</button> }
+                  @if (r.propia || r.estado === 'aprobada') { <button type="button" [disabled]="updating()" (click)="confirmar(r, 'cancelar')">{{ r.estado === 'pendiente' ? 'Retirar solicitud' : 'Cancelar reserva' }}</button> }
+                </div>
+              }
+              @if (confirming(); as action) {
+                @if (action.reserva.id === r.id) {
+                  <div class="confirmation" role="group" aria-label="Confirmar cambio de la solicitud">
+                    <p>¿Confirmas que quieres {{ action.accion }} esta solicitud del {{ r.fecha | date:'dd/MM/yyyy' }}, de {{ r.inicio }} a {{ r.fin }}?</p>
+                    <div class="request-actions">
+                      <button type="button" class="approve" [disabled]="updating()" (click)="resolver()">Sí, confirmar</button>
+                      <button type="button" [disabled]="updating()" (click)="dismissConfirmation()">Volver</button>
+                    </div>
+                  </div>
+                }
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</section>

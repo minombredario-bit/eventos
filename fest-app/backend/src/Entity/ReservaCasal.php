@@ -47,6 +47,16 @@ class ReservaCasal
             && $hasta->format('Y-m-d H:i') === "$fecha $fin";
     }
 
+    public static function fechaValida(string $fecha): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fecha)) {
+            return false;
+        }
+        $dia = \DateTimeImmutable::createFromFormat('!Y-m-d', $fecha);
+
+        return $dia && $dia->format('Y-m-d') === $fecha;
+    }
+
     public function bloquea(string $inicio, string $fin, Usuario $usuario): bool
     {
         return $this->inicio < $fin && $inicio < $this->fin

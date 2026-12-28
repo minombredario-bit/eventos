@@ -10,10 +10,9 @@ import {
   ViewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Casal } from './casal';
-import { Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, combineLatest, EMPTY, finalize, forkJoin, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth';
 import { EventCard } from '../../../shared/components/event-card/event-card';
 import { MobileHeader } from '../../../shared/components/mobile-header/mobile-header';
@@ -21,13 +20,18 @@ import { EventSummary } from '../../domain/eventos.models';
 import { EventosStore } from '../../store/eventos.store';
 import { formatDateKey } from '../../../../core/utils/date.utils';
 import {CalendarCell} from '../../domain/calendar.models';
+import { CasalApi, ReservaCasal } from '../../data/casal.api';
+import { ReservaCasalCard } from '../casal/reserva-casal-card';
 
 const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+type AgendaItem = { kind: 'evento'; event: EventSummary; key: string }
+  | { kind: 'casal'; reserva: ReservaCasal; key: string };
 
 @Component({
   selector: 'app-inicio',
   standalone: true,
-  imports: [MobileHeader, EventCard, DatePipe, Casal],
+  imports: [MobileHeader, EventCard, DatePipe, RouterLink, ReservaCasalCard],
   templateUrl: './inicio.html',
   styleUrl: './inicio.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +40,7 @@ export class Inicio implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly casalApi = inject(CasalApi);
   readonly store = inject(EventosStore);
 
   protected readonly weekDays = WEEK_DAYS;
@@ -51,8 +56,58 @@ export class Inicio implements OnInit {
   );
 
   protected readonly selectedDateKey = signal(formatDateKey(this.today));
-  protected readonly fechasCasal = signal<string[]>([]);
-  protected readonly hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(this.today);
+  protected readonly reservasCasal = signal<ReservaCasal[]>([]);
+  private readonly upcomingReservas = signal<ReservaCasal[]>([]);
+  protected readonly casalLoading = signal(true);
+  protected readonly casalError = signal('');
+  protected readonly casalAdmin = signal(false);
+  protected readonly fechasCasal = computed(() => this.reservasCasal().map(r => r.fecha));
+  protected readonly selectedDayAgenda = computed(() => this.agendaItems(
+    this.selectedDayEvents(), this.reservasCasal().filter(r => r.fecha === this.selectedDateKey()),
+  ));
+  protected readonly upcomingAgenda = computed(() => this.agendaItems(
+    this.upcomingEvents(), this.upcomingReservas(),
+  ));
+
+  constructor() {
+    combineLatest([toObservable(this.monthCursor), this.casalApi.refresh$]).pipe(
+      switchMap(([month]) => {
+        this.casalError.set('');
+        const offset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
+        const desde = formatDateKey(new Date(month.getFullYear(), month.getMonth(), 1 - offset));
+        const hasta = formatDateKey(new Date(month.getFullYear(), month.getMonth(), 42 - offset));
+        const upcomingHasta = formatDateKey(new Date(this.today.getFullYear(), this.today.getMonth() + 3, 0));
+        return forkJoin([
+          this.casalApi.listar('calendario', desde, hasta),
+          this.casalApi.listar('calendario', formatDateKey(this.today), upcomingHasta),
+        ]).pipe(
+          catchError(() => {
+            this.reservasCasal.set([]);
+            this.upcomingReservas.set([]);
+            this.casalError.set('No se pudieron consultar las reservas del casal. Reintentando automáticamente.');
+            return EMPTY;
+          }),
+          finalize(() => this.casalLoading.set(false)),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(([calendar, upcoming]) => {
+      this.casalAdmin.set(calendar.admin);
+      this.reservasCasal.set(calendar.items.filter(r => r.estado === 'aprobada'));
+      this.upcomingReservas.set(upcoming.items.filter(r => r.estado === 'aprobada'));
+    });
+  }
+
+  private agendaItems(events: EventSummary[], reservas: ReservaCasal[]): AgendaItem[] {
+    return [
+      ...events.map((event): AgendaItem => ({ kind: 'evento', event, key: 'evento-' + event.id })),
+      ...reservas.map((reserva): AgendaItem => ({ kind: 'casal', reserva, key: 'casal-' + reserva.id })),
+    ].sort((a, b) => {
+      const dateA = a.kind === 'evento' ? a.event.date.slice(0, 10) + ' ' + a.event.time : a.reserva.fecha + ' ' + a.reserva.inicio;
+      const dateB = b.kind === 'evento' ? b.event.date.slice(0, 10) + ' ' + b.event.time : b.reserva.fecha + ' ' + b.reserva.inicio;
+      return dateA.localeCompare(dateB);
+    });
+  }
 
   @ViewChild('selectedDayPanel')
   private selectedDayPanel?: ElementRef<HTMLElement>;
