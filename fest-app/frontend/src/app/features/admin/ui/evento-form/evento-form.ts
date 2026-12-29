@@ -536,7 +536,7 @@ export class AdminEventoForm implements AfterViewInit, OnDestroy {
 
   private getBottomOffset(): number {
     const rootStyle = getComputedStyle(document.documentElement);
-    const navHeight = parseFloat(rootStyle.getPropertyValue('--bottom-nav-height')) || 0;
+    const navHeight = parseFloat(rootStyle.getPropertyValue('--app-bottom-clearance')) || 0;
     return navHeight + 12;
   }
 

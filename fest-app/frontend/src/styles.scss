@@ -45,7 +45,7 @@
   --text-secondary: #5a3520;
   --text-muted:     #8a6040;
 
-  /* Bottom nav active */
+  /* Navigation active */
   --nav-active: #8b1a00;
 
   /* CTA botón confirmado verde */
@@ -66,7 +66,8 @@
   --radius-md:           0.9rem;
   --radius-lg:           1.2rem;
   --radius-xl:           1.5rem;
-  --bottom-nav-height:   68px;
+  --app-bottom-clearance: env(safe-area-inset-bottom, 0px);
+  --app-nav-sidebar-width: 17.5rem;
   --header-height:       72px;
 }
 
@@ -113,7 +114,7 @@
   --text-secondary: #2a3d6a;
   --text-muted:     #6a7a9a;
 
-  /* Bottom nav active */
+  /* Navigation active */
   --nav-active: #0d2a5c;
 
   /* CTA botón confirmado */
@@ -134,7 +135,8 @@
   --radius-md:           0.75rem;   /* algo más cuadrado / geométrico */
   --radius-lg:           1.0rem;
   --radius-xl:           1.25rem;
-  --bottom-nav-height:   68px;
+  --app-bottom-clearance: env(safe-area-inset-bottom, 0px);
+  --app-nav-sidebar-width: 17.5rem;
   --header-height:       72px;
 }
 
@@ -179,8 +181,8 @@ a:focus-visible {
 }
 
 /* La instalación ocupa espacio solo mientras está disponible. */
-body:has(.bottom-nav) app-install-banner {
-  --install-bottom: calc(var(--bottom-nav-height) + 10px);
+body:has(app-navigation) app-install-banner {
+  --install-bottom: 10px;
 }
 
 body:has(app-install-banner :is(.install-banner, .ios-install-card)) {

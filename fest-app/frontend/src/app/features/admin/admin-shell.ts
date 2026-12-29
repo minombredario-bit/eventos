@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, DestroyRef } from '@angular/core';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
-import { BottomNav } from '../shared/components/bottom-nav/bottom-nav';
+import { AppNavigation } from '../shared/components/app-navigation/app-navigation';
 import { NavItem } from '../eventos/domain/eventos.models';
 import { AuthStore } from '../../core/auth/auth-store';
 
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [RouterOutlet, BottomNav],
+  imports: [RouterOutlet, AppNavigation],
   templateUrl: './admin-shell.html',
   styleUrl: './admin-shell.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -2,22 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
-import { AuthService } from '../../core/auth/auth';
-import { BottomNav } from '../shared/components/bottom-nav/bottom-nav';
+import { AppNavigation } from '../shared/components/app-navigation/app-navigation';
 import { NavItem } from './domain/eventos.models';
 
 @Component({
   selector: 'app-eventos',
   standalone: true,
-  imports: [RouterOutlet, BottomNav],
+  imports: [RouterOutlet, AppNavigation],
   templateUrl: './eventos.html',
   styleUrl: './eventos.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Eventos {
   private readonly router = inject(Router);
-  private readonly authService = inject(AuthService);
-
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -38,20 +35,11 @@ export class Eventos {
     const baseItems: NavItem[] = [
       { key: 'inicio',     label: 'Inicio',     icon: '🏠',  route: '/eventos/inicio' },
       { key: 'eventos',    label: 'Eventos',     icon: '🎫',  route: '/eventos/inscripciones' },
-      // { key: 'detalle',    label: 'Detalle',     icon: '📅',  route: eventId ? `/eventos/${eventId}/detalle`    : '/eventos/inicio' },
-      // { key: 'actividades', label: 'Actividades', icon: '🎉', route: eventId ? `/eventos/${eventId}/actividades` : '/eventos/inicio' },
     ];
 
     if (eventId) {
       baseItems.push({ key: 'credencial', label: 'Credencial', icon: '🎟️', route: `/eventos/${eventId}/credencial` });
     }
-
-    // const roles = this.authService.userSignal()?.roles ?? [];
-    // const isAdmin = roles.includes('ROLE_ADMIN_ENTIDAD') || roles.includes('ROLE_SUPERADMIN');
-    //
-    // if (isAdmin) {
-    //   baseItems.push({ key: 'admin', label: 'Admin', icon: '🛠️', route: '/admin/dashboard' });
-    // }
 
     return baseItems;
   });

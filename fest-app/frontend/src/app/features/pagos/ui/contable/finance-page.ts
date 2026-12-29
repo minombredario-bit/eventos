@@ -12,6 +12,7 @@ import { MobileHeader } from '../../../shared/components/mobile-header/mobile-he
       <app-mobile-header
         [title]="title()"
         [showBack]="showBack()"
+        [backLabel]="backLabel()"
         (backPressed)="backPressed.emit()"
         actionType="logout"
         (actionPressed)="logout()"
@@ -22,7 +23,7 @@ import { MobileHeader } from '../../../shared/components/mobile-header/mobile-he
   styles: `
     .content {
       grid-template-columns: minmax(0, 1fr);
-      padding-bottom: calc(var(--bottom-nav-height, 68px) + 1.25rem);
+      padding-bottom: calc(var(--app-bottom-clearance, 0px) + 1.25rem);
       color: var(--text-primary);
     }
   `,
@@ -32,6 +33,7 @@ export class FinancePage {
   private readonly router = inject(Router);
   readonly title = input.required<string>();
   readonly showBack = input(false);
+  readonly backLabel = input('Atrás');
   readonly backPressed = output<void>();
 
   protected logout(): void {

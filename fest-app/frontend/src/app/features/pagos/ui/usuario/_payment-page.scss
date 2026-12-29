@@ -1,5 +1,5 @@
 .content {
-  padding-bottom: calc(var(--bottom-nav-height, 68px) + 1.25rem);
+  padding-bottom: calc(var(--app-bottom-clearance, 0px) + 1.25rem);
   color: var(--text-primary);
 }
 

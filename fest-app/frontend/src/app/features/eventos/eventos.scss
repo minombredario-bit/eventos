@@ -1,7 +1,21 @@
+:host {
+  display: block;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .eventos-shell {
-  height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom, 0px));
+  height: 100%;
+  min-height: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   background: var(--page-bg);
+}
+
+@media (min-width: 960px) {
+  .eventos-shell {
+    padding-left: var(--app-nav-sidebar-width, 17.5rem);
+  }
 }

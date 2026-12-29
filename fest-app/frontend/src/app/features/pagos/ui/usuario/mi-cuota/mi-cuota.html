@@ -1,5 +1,5 @@
 <section class="screen">
-  <app-mobile-header title="Mi cuota mensual" [showBack]="true" (backPressed)="goToProfile()" actionType="logout" (actionPressed)="logout()" />
+  <app-mobile-header title="Mi cuota mensual" [showBack]="true" backLabel="Perfil" (backPressed)="goToProfile()" actionType="logout" (actionPressed)="logout()" />
 
   <div class="content">
     @if (loading()) {
