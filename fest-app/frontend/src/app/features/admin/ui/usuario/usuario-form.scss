@@ -130,7 +130,7 @@
   &::placeholder { color: var(--text-muted, #b09070); font-style: italic; }
   &:focus {
     border-color: var(--brand-primary-strong, #c73d00);
-    box-shadow: 0 0 0 3px rgba(232,82,10,.22);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent);
   }
 }
 
@@ -235,7 +235,7 @@
     cursor: pointer; outline: none; appearance: auto;
     min-width: 8rem; max-width: 12rem;
 
-    &:focus { border-color: var(--brand-primary-strong, #c73d00); box-shadow: 0 0 0 2px rgba(232,82,10,.2); }
+    &:focus { border-color: var(--brand-primary-strong, #c73d00); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-primary) 20%, transparent); }
   }
 
   &__remove {

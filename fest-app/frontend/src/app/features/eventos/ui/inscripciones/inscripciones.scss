@@ -21,8 +21,8 @@
     height: 240px;
     background: radial-gradient(
       130% 100% at 50% 0%,
-      rgba(232, 82, 10, 0.16),
-      rgba(253, 243, 231, 0)
+      color-mix(in srgb, var(--brand-primary) 8%, transparent),
+      transparent
     );
     pointer-events: none;
     z-index: 0;
@@ -50,8 +50,8 @@
   transition: background 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
-    background: #fffaf4;
-    box-shadow: 0 2px 12px rgba(232, 82, 10, 0.08);
+    background: var(--surface-soft);
+    box-shadow: 0 2px 12px color-mix(in srgb, var(--brand-primary) 8%, transparent);
   }
 
   &:not(.closed) { border-left: 3px solid #22c55e; }
