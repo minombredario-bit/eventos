@@ -76,7 +76,7 @@
                     <button type="button" class="btn btn-ghost" [disabled]="actionLoadingId() === sub.id"
                       (click)="retrySubscription(sub)">Ver pagos para reintentar</button>
                   }
-                  @if (isAdmin() && sub.status !== 'cancelled') {
+                  @if (isContable() && sub.status !== 'cancelled') {
                     <button type="button" class="btn cancel" [disabled]="actionLoadingId() === sub.id"
                       (click)="confirmCancel(sub)"
                       [attr.aria-label]="'Cancelar suscripción de ' + (sub.userName || 'este socio')">

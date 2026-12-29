@@ -39,8 +39,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Seguridad:
  *   - ROLE_CONTABLE : GET (listado, detalle, status, resumen, export)
  *   - ROLE_CONTABLE : POST retry (reintento cobro)
- *   - ROLE_ADMIN_ENTIDAD    : POST refund (reembolso)
- *   - ROLE_ADMIN_ENTIDAD    : POST cancel-subscription
+ *   - ROLE_CONTABLE : POST refund (reembolso)
+ *   - ROLE_CONTABLE : POST cancel-subscription
  *
  * El guard de Symfony valida en cada endpoint. El frontend también aplica
  * el contableGuard, pero la fuente de verdad es siempre el backend.
@@ -148,10 +148,10 @@ final class PaymentAdminController extends AbstractController
      * POST /api/admin/payments/{id}/refund
      * Body: { "amountCents": 1500, "expectedRefundedCents": 0 }
      *
-     * Solo ROLE_ADMIN_ENTIDAD puede reembolsar.
+     * ROLE_CONTABLE puede reembolsar pagos de su entidad.
      */
     #[Route('/{id}/refund', name: 'refund', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN_ENTIDAD')]
+    #[IsGranted('ROLE_CONTABLE')]
     public function refund(string $id, Request $request): JsonResponse
     {
         $payment = $this->paymentRepository->find($id);
@@ -317,10 +317,10 @@ final class PaymentAdminController extends AbstractController
      * POST /api/admin/payments/subscription/{id}/cancel
      * Body: { "reason": "..." }
      *
-     * Solo ROLE_ADMIN_ENTIDAD puede cancelar suscripciones.
+     * ROLE_CONTABLE puede cancelar suscripciones de su entidad.
      */
     #[Route('/subscription/{id}/cancel', name: 'subscription_cancel', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN_ENTIDAD')]
+    #[IsGranted('ROLE_CONTABLE')]
     public function cancelSubscription(string $id, Request $request): JsonResponse
     {
         $subscription = $this->subscriptionRepository->find($id);

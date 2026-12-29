@@ -132,7 +132,7 @@
         </div>
       }
 
-      <!-- Reembolsar: solo ROLE_ADMIN, solo pagos en estado paid -->
+      <!-- Reembolsar: ROLE_CONTABLE, solo pagos reembolsables -->
       @if (canRefund()) {
         <div class="panel action-block action-block--danger">
           <h3 class="section-title">Reembolsar pago</h3>

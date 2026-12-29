@@ -13,7 +13,7 @@ import { DatePipe } from '@angular/common';
 import { finalize, Subscription as RxSubscription, timer } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { canManagePayments } from '../../../../../core/auth/contable-guard';
+import { hasContableRole } from '../../../../../core/auth/contable-guard';
 import { AuthStore } from '../../../../../core/auth/auth-store';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { ConfirmModal } from '../../../../shared/components/confirm-modal/confirm-modal';
@@ -57,7 +57,7 @@ export class SuscripcionesImpagadas {
   readonly hasNext       = computed(() => this.page().hasNext);
   readonly hasPrev       = computed(() => this.page().hasPrevious);
 
-  readonly isAdmin = computed(() => canManagePayments(this.authStore.user()?.roles ?? []));
+  readonly isContable = computed(() => hasContableRole(this.authStore.user()?.roles ?? []));
 
   constructor() {
     this.loadPage(1);
@@ -105,12 +105,12 @@ export class SuscripcionesImpagadas {
   }
 
   confirmCancel(sub: Subscription): void {
-    if (this.isAdmin() && !this.actionLoadingId()) this.cancelTarget.set(sub);
+    if (this.isContable() && !this.actionLoadingId()) this.cancelTarget.set(sub);
   }
 
   executeCancel(): void {
     const sub = this.cancelTarget();
-    if (!sub || !this.isAdmin() || this.actionLoadingId()) return;
+    if (!sub || !this.isContable() || this.actionLoadingId()) return;
 
     this.actionLoadingId.set(sub.id);
     this.cancelTarget.set(null);

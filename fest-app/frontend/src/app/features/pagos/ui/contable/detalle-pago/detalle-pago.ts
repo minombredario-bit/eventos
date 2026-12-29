@@ -3,7 +3,7 @@ import { FinancePage } from '../finance-page';
 // src/app/features/pagos/ui/contable/detalle-pago/detalle-pago.ts
 //
 // Detalle completo de un pago. Incluye:
-//   - Reembolso (ROLE_ADMIN) con modal de confirmación
+//   - Reembolso (ROLE_CONTABLE) con modal de confirmación
 //   - Reintentar cobro (ROLE_CONTABLE)
 //   - Historial de intentos
 //   - Polling opcional para pagos pendientes
@@ -66,10 +66,10 @@ export class DetallePago implements OnInit {
         && (p?.type === PaymentType.Subscription || p?.type === PaymentType.SubscriptionInit);
   });
 
-  /** Reembolso: ROLE_ADMIN, pago reembolsable */
+  /** Reembolso: ROLE_CONTABLE, pago reembolsable */
   readonly canRefund = computed(() => {
     const p = this.payment();
-    return this.isAdmin() && (p?.isRefundable ?? false);
+    return this.isContable() && (p?.isRefundable ?? false);
   });
 
   private paymentId!: string;
