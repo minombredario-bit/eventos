@@ -48,6 +48,24 @@ class UsuarioRepository extends ServiceEntityRepository
     /**
      * @return list<Usuario>
      */
+    public function findAdministradoresActivosByEntidad(Entidad $entidad): array
+    {
+        return $this->createQueryBuilder('u')
+            ->andWhere('u.entidad = :entidad')
+            ->andWhere('u.activo = true')
+            ->andWhere('(u.roles LIKE :adminEntidad OR u.roles LIKE :admin OR u.roles LIKE :superadmin)')
+            ->setParameter('entidad', $entidad)
+            ->setParameter('adminEntidad', '%"ROLE_ADMIN_ENTIDAD"%')
+            ->setParameter('admin', '%"ROLE_ADMIN"%')
+            ->setParameter('superadmin', '%"ROLE_SUPERADMIN"%')
+            ->orderBy('u.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Usuario>
+     */
     public function findActivosByEntidad(Entidad|string $entidad, bool $soloCensados = false): array
     {
         $qb = $this->createQueryBuilder('u')

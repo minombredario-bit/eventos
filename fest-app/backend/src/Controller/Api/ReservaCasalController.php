@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Entity\ReservaCasal;
 use App\Entity\Usuario;
 use App\Enum\EstadoReservaCasal as Estado;
+use App\Service\ReservaCasalNotificationService;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -19,7 +20,10 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/reservas_casal')]
 final class ReservaCasalController extends AbstractController
 {
-    public function __construct(private EntityManagerInterface $em) {}
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ReservaCasalNotificationService $notifications,
+    ) {}
 
     private function ahora(): \DateTimeImmutable
     {
@@ -126,7 +130,7 @@ final class ReservaCasalController extends AbstractController
             return new JsonResponse(['message' => 'Elige un horario futuro con inicio y fin en el mismo día.'], 422);
         }
 
-        return $this->em->wrapInTransaction(function () use ($usuario, $fecha, $inicio, $fin) {
+        $resultado = $this->em->wrapInTransaction(function () use ($usuario, $fecha, $inicio, $fin) {
             $this->em->lock($usuario->getEntidad(), LockMode::PESSIMISTIC_WRITE);
             if (!ReservaCasal::horarioValido($fecha, $inicio, $fin, $this->ahora())) {
                 return new JsonResponse(['message' => 'Ya ha pasado la hora de inicio.'], 422);
@@ -136,9 +140,16 @@ final class ReservaCasalController extends AbstractController
                 return $this->conflicto();
             }
             $this->em->persist($reserva);
+            $this->notifications->encolarSolicitud($reserva);
 
-            return new JsonResponse(null, 201);
+            return $reserva;
         });
+        if ($resultado instanceof JsonResponse) {
+            return $resultado;
+        }
+        $this->notifications->enviarPushSolicitud($resultado);
+
+        return new JsonResponse(null, 201);
     }
 
     #[Route('/{id}/{accion}', requirements: ['id' => '\d+', 'accion' => 'aprobar|rechazar|cancelar'], methods: ['POST'])]
@@ -148,7 +159,7 @@ final class ReservaCasalController extends AbstractController
             throw $this->createAccessDeniedException();
         }
 
-        return $this->em->wrapInTransaction(function () use ($usuario, $id, $accion) {
+        $resultado = $this->em->wrapInTransaction(function () use ($usuario, $id, $accion) {
             $criteria = ['id' => $id];
             if (!$this->isGranted('ROLE_SUPERADMIN')) {
                 $criteria['entidad'] = $usuario->getEntidad();
@@ -178,9 +189,22 @@ final class ReservaCasalController extends AbstractController
                 'rechazar' => Estado::Rechazada,
                 'cancelar' => Estado::Cancelada,
             };
+            $accionNotificada = $accion !== 'cancelar' || $r->solicitante !== $usuario ? $accion : null;
+            if ($accionNotificada !== null) {
+                $this->notifications->encolarResolucion($r, $accionNotificada);
+            }
 
-            return new JsonResponse(null, 204);
+            return [$r, $accionNotificada];
         });
+        if ($resultado instanceof JsonResponse) {
+            return $resultado;
+        }
+        [$reserva, $accionNotificada] = $resultado;
+        if ($accionNotificada !== null) {
+            $this->notifications->enviarPushResolucion($reserva, $accionNotificada);
+        }
+
+        return new JsonResponse(null, 204);
     }
 
     private function hayConflicto(ReservaCasal $reserva): bool

@@ -35,6 +35,8 @@ services:
         resource: '../src/Repository/'
         tags: ['doctrine.repository_service']
 
+    App\Service\PushNotificationSenderInterface: '@App\Service\PushNotificationService'
+
     App\Service\EmailQueueService:
         arguments:
             $appUri: '%app.uri%'

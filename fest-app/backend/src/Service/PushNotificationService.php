@@ -8,7 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
 
-final class PushNotificationService
+final class PushNotificationService implements PushNotificationSenderInterface
 {
     public function __construct(
         private string $publicKey,

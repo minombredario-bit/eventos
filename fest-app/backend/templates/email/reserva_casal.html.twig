@@ -1,0 +1,25 @@
+{% extends 'email/base.html.twig' %}
+
+{% block email_title %}
+    {% if accion == 'nueva' %}Nueva solicitud del casal{% else %}Solicitud del casal {{ accion }}{% endif %}
+{% endblock %}
+{% block email_preheader %}{{ fecha }} · {{ inicio }}–{{ fin }}{% endblock %}
+{% block email_heading %}
+    {% if accion == 'nueva' %}Nueva solicitud del casal{% else %}Solicitud {{ accion }}{% endif %}
+{% endblock %}
+
+{% block content %}
+    <p>Hola {{ nombre }},</p>
+    {% if accion == 'nueva' %}
+        <p>{{ solicitante }} ha solicitado el casal para el <strong>{{ fecha }}</strong>, de <strong>{{ inicio }}</strong> a <strong>{{ fin }}</strong>.</p>
+        <p>La reserva no queda confirmada hasta que un administrador de la entidad la apruebe.</p>
+    {% elseif accion == 'aprobada' %}
+        <p>Tu solicitud del casal para el <strong>{{ fecha }}</strong>, de <strong>{{ inicio }}</strong> a <strong>{{ fin }}</strong>, ha sido aprobada.</p>
+    {% elseif accion == 'rechazada' %}
+        <p>Tu solicitud del casal para el <strong>{{ fecha }}</strong>, de <strong>{{ inicio }}</strong> a <strong>{{ fin }}</strong>, ha sido rechazada. Contacta con la administración de tu entidad si necesitas más información.</p>
+    {% else %}
+        <p>La reserva del casal para el <strong>{{ fecha }}</strong>, de <strong>{{ inicio }}</strong> a <strong>{{ fin }}</strong>, ha sido cancelada.</p>
+    {% endif %}
+
+    <p><a href="{{ casalUrl }}">Abrir reservas del casal</a></p>
+{% endblock %}
